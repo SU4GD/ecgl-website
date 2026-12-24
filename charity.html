@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Charity &amp; Giving | Essex County Golf Lodge No. 10045</title>
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="description" content="How the Essex County Golf Lodge supports charities across Essex, including local hospices, TLC Essex, the Active Essex Foundation and On Course Foundation.">
+<style>
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/cormorant-garamond-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/cormorant-garamond-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/cormorant-garamond-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/cormorant-garamond-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:500;font-display:swap;src:url(fonts/cormorant-garamond-latin-500-italic.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:300;font-display:swap;src:url(fonts/jost-latin-300-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/jost-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/jost-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Jost';font-style:italic;font-weight:400;font-display:swap;src:url(fonts/jost-latin-400-italic.woff2) format('woff2')}
+
+:root{
+  --pine:#123B2A; --pine-dark:#0E2A1E; --fairway:#1F6B4A; --fairway-2:#2E7D52;
+  --paper:#F6F3EA; --paper-2:#EFE9D8; --gold:#B58A2E; --gold-soft:#C7B27A; --gold-text:#84641D;
+  --ink:#1F2A24; --muted:#55665C; --line:#E2DBC7;
+  --serif:'Cormorant Garamond',Georgia,serif; --sans:'Jost',system-ui,sans-serif; --script:'Dancing Script',cursive;
+  --maxw:1180px;
+  --emblem:url("images/emblem.png");
+}
+*{margin:0;padding:0;box-sizing:border-box}
+figure{margin:0}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+
+/* Centres content and caps its width so nothing stretches across a big screen */
+.container{width:min(100% - 3rem, var(--maxw));margin-inline:auto}
+
+.eyebrow{font-weight:400;font-size:.72rem;letter-spacing:.24em;text-transform:uppercase}
+.gold,.eyebrow.gold{color:var(--gold-text)}
+.band-text .eyebrow{font-size:.72rem;margin-bottom:0}
+
+/* ---------- Header ---------- */
+.site-header{position:sticky;top:0;z-index:20;background:rgba(246,243,234,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:1rem 0}
+.brand{display:flex;align-items:center;gap:.7rem}
+.brand-name{font-size:.78rem;letter-spacing:.18em;text-transform:uppercase;color:var(--pine)}
+.brand-emblem{height:42px;width:90px;background:var(--emblem) left center/contain no-repeat}
+.nav{display:flex;gap:1.9rem;font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.nav a:hover{color:var(--pine)}
+.nav .active{color:var(--gold)}
+.nav .nav-join{color:var(--pine);border:1px solid var(--gold);padding:.45rem .95rem;margin:-.45rem 0;transition:.25s}
+.nav .nav-join:hover{background:var(--gold);color:var(--pine-dark)}
+.menu-toggle{display:none;font-family:var(--sans);font-size:.76rem;letter-spacing:.14em;text-transform:uppercase;color:var(--pine);background:none;border:1px solid var(--line);padding:.55rem .9rem;cursor:pointer}
+
+/* ---------- Hero ---------- */
+/* PHOTO SLOT 1: add your course photo below: background-image:url('hero.jpg'); */
+.hero{position:relative;min-height:min(90vh,860px);display:grid;place-items:center;text-align:center;
+  background-color:var(--pine);background-image:var(--hero-photo);background-size:cover;background-position:center;padding:6rem 1.5rem}
+.hero-overlay{position:absolute;inset:0;background:rgba(14,42,30,.55)}
+.hero-inner{position:relative;max-width:760px}
+.hero-emblem{display:block;width:clamp(168px,24vw,240px);aspect-ratio:700/337;margin:0 auto 1.4rem;background:var(--emblem) center/contain no-repeat}
+.hero .eyebrow{color:var(--gold-soft);font-size:.6rem;letter-spacing:.16em}
+.hero-title{font-family:var(--serif);font-weight:500;color:var(--paper);font-size:clamp(2.6rem,5.6vw,4.85rem);line-height:1.05;margin:1rem 0 .8rem}
+.hero-sub{font-family:var(--sans);font-size:clamp(1.05rem,2.2vw,1.55rem);color:#E2D3B0;font-weight:400;letter-spacing:.02em;line-height:1.3;margin-bottom:2rem}
+.btn{display:inline-block;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--paper);border:1px solid var(--gold);padding:.8rem 1.2rem;transition:.25s}
+.btn:hover{background:var(--gold);color:var(--pine-dark)}
+.scroll{margin-top:2.4rem;font-size:.6rem;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-soft);opacity:.48}
+.scroll-chevron{display:block;width:7px;height:7px;margin:.55rem auto 0;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg)}
+
+/* ---------- Welcome ---------- */
+.welcome{padding:clamp(4.5rem,10vw,9rem) 0;text-align:center}
+.welcome-inner{max-width:600px;margin-inline:auto}
+.welcome h2{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:clamp(2rem,4vw,3.1rem);line-height:1.1;margin:1rem 0 1.2rem}
+.lede{color:var(--muted);font-size:1.075rem;line-height:1.8;margin-bottom:1.6rem}
+.textlink{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fairway);border-bottom:1px solid var(--fairway);padding-bottom:3px}
+.textlink:hover{color:var(--pine);border-color:var(--pine)}
+.welcome .lede + .lede{margin-top:-.4rem}
+
+/* ---------- Joining ---------- */
+.join{padding:clamp(4rem,9vw,8rem) 0;background:var(--paper-2)}
+.join .section-head p.intro{color:var(--muted);font-size:1.05rem;line-height:1.75;margin-top:1rem}
+.join-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:1.25rem;max-width:900px;margin-inline:auto}
+.join-card{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:2.2rem 2rem;display:flex;flex-direction:column}
+.join-card h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.6rem;line-height:1.15;margin-bottom:.8rem}
+.join-card p{color:var(--muted);font-size:.97rem;line-height:1.7;margin-bottom:1.4rem}
+.fixture .fixture-tag{font-size:.68rem;line-height:1.6;color:var(--gold-text)}
+.join-card .fixture-tag{color:var(--gold-text);font-size:.68rem;line-height:1.6;margin-bottom:.7rem}
+.join-links{margin-top:auto;display:flex;flex-direction:column;align-items:flex-start;gap:.9rem}
+.fixtures{padding:clamp(4rem,9vw,8rem) 0;background:var(--paper-2)}
+.section-head{text-align:center;max-width:640px;margin:0 auto clamp(2.4rem,5vw,3.6rem)}
+.section-head h2{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin-top:.7rem}
+.fixtures-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.25rem}
+.fixture{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:1.9rem 1.6rem;transition:transform .2s,border-color .2s}
+.fixture:hover{transform:translateY(-4px);border-color:var(--gold)}
+.fixture.flagship{border:2px solid var(--gold)}
+.fixture-tag{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-text);margin-bottom:.7rem}
+.fixture h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.5rem;line-height:1.1;margin-bottom:.6rem}
+.fixture p{color:var(--muted);font-size:.95rem;line-height:1.65}
+.welcome-photo{display:block;width:min(100% - 3rem, 900px);height:auto;margin:clamp(2.6rem,5vw,3.6rem) auto 0;border-radius:4px}
+/* ---------- Photo band ---------- */
+.interlude{height:clamp(280px,47.6vw,690px);background:var(--pine) var(--bench-photo) center/cover no-repeat}
+.fixtures-note{text-align:center;max-width:640px;margin:clamp(2.4rem,5vw,3.4rem) auto 0;font-family:var(--serif);font-style:italic;font-size:clamp(1.15rem,2vw,1.4rem);line-height:1.5;color:var(--pine)}
+
+/* ---------- Feature bands ---------- */
+.band{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+/* PHOTO SLOT: add your image: background-image:url('...');background-size:cover; */
+.band-media{position:relative;background:var(--fairway);min-height:clamp(340px,40vw,560px);background-size:cover;background-position:center}
+.band-media.alt{background:var(--fairway-2)}
+.band-media.charity{background-image:var(--charity-photo);background-position:center 35%;display:flex;align-items:flex-end}
+.photo-caption{width:100%;background:var(--pine-dark);color:#C9D6CC;font-size:.78rem;line-height:1.5;padding:.75rem 1.3rem}
+.band-media.master-frame{background:var(--pine);display:flex;align-items:center;justify-content:center;padding:clamp(2.5rem,5vw,4.5rem)}
+.master-frame img{display:block;width:min(100%,360px);height:auto;aspect-ratio:4/5;object-fit:cover}
+.master-role{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:-.4rem 0 1.4rem}
+.draft-note{font-size:.78rem;margin:-1rem 0 1.6rem !important}
+.master-quote{font-family:var(--serif);font-style:italic;font-size:clamp(1.25rem,2vw,1.5rem);line-height:1.45;color:var(--pine);border-left:2px solid var(--gold);padding-left:1.2rem;margin:0 0 1.6rem}
+.placeholder{color:var(--muted);font-style:italic}
+.photo-caption.placeholder{color:#C9D6CC}
+.band-text{display:flex;flex-direction:column;justify-content:center;padding:clamp(2.5rem,6vw,6rem);background:var(--paper)}
+.band-text .inner{max-width:440px}
+.band-text h2{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.1;margin:.7rem 0 1rem}
+.band-text p{color:var(--muted);font-size:1.02rem;line-height:1.75;margin-bottom:1.1rem}
+.band-text p:last-of-type{margin-bottom:1.6rem}
+.band.reverse .band-media{order:2}
+.band.reverse .band-text{order:1}
+
+/* ---------- Members strip ---------- */
+.members{background:var(--pine);color:var(--paper)}
+.members-inner{display:flex;align-items:center;justify-content:space-between;gap:1.5rem 2.5rem;flex-wrap:wrap;padding:clamp(3rem,6vw,4.2rem) 0}
+.members .eyebrow{color:var(--gold-soft);margin-bottom:.5rem}
+.members h2{font-family:var(--serif);font-weight:500;font-size:clamp(1.9rem,3vw,2.2rem);line-height:1.1;margin-bottom:.45rem}
+.members p{color:#9FBAA6;font-size:.95rem}
+.btn-gold{display:inline-flex;align-items:center;gap:.5rem;background:var(--gold);color:var(--pine-dark);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;padding:.85rem 2rem;transition:.25s}
+.btn-gold:hover{background:var(--gold-soft)}
+.btn-outline{display:inline-flex;align-items:center;gap:.6rem;border:1px solid var(--gold);color:var(--paper);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;padding:.85rem 1.7rem;transition:.25s}
+.btn-outline svg{width:13px;height:13px;flex:none}
+.btn-outline:hover{background:var(--gold);color:var(--pine-dark)}
+.btn-outline:focus-visible{outline:2px solid var(--gold-soft);outline-offset:3px}
+
+/* ---------- Footer ---------- */
+.site-footer{background:var(--pine-dark);color:#8AA593;font-size:.88rem;line-height:1.7}
+.footer-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:2.5rem;padding:clamp(3.5rem,7vw,5rem) 0 clamp(2.5rem,5vw,3.5rem)}
+.footer-emblem{display:block;width:96px;height:46px;background:var(--emblem) left center/contain no-repeat;margin-bottom:1.1rem}
+.footer-name{font-family:var(--serif);font-weight:500;font-size:1.35rem;color:var(--paper);line-height:1.2}
+.footer-tag{margin-top:.3rem}
+.footer-est{margin-top:.9rem;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-soft)}
+.footer-col h2{font-family:var(--sans);font-weight:400;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-soft);margin-bottom:1rem}
+.footer-col ul{list-style:none}
+.footer-col li{margin-bottom:.45rem}
+.footer-col address{font-style:normal;margin-bottom:1rem}
+.site-footer a{color:#C9D6CC;border-bottom:1px solid transparent;transition:.2s}
+.site-footer a:hover{color:var(--paper);border-color:rgba(199,178,122,.6)}
+.footer-bottom{border-top:1px solid rgba(138,165,147,.25);padding:1.3rem 0 1.6rem;display:flex;justify-content:space-between;gap:.6rem 2rem;flex-wrap:wrap;font-size:.75rem}
+@media (max-width:820px){
+  .footer-grid{grid-template-columns:1fr;gap:2.2rem}
+  .footer-bottom{flex-direction:column}
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width:820px){
+  .band{grid-template-columns:1fr}
+  .band.reverse .band-media,.band.reverse .band-text{order:0}
+}
+/* Header switches to the Menu button before the links get crowded */
+@media (max-width:1000px){
+  .menu-toggle{display:block}
+  .nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:var(--paper);border-bottom:1px solid var(--line);padding:.5rem 1.5rem 1.2rem}
+  .nav.open{display:flex}
+  .nav a{padding:.85rem 0;border-bottom:1px solid var(--line)}
+  .nav .nav-join{align-self:flex-start;margin:1rem 0 0;border-bottom:1px solid var(--gold)}
+}
+
+.skip-link{position:absolute;left:1rem;top:-3rem;z-index:50;background:var(--pine);color:var(--paper);padding:.6rem 1rem;font-size:.8rem}
+.skip-link:focus{top:1rem}
+a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:no-preference){
+  .hero-inner>*{animation:rise .9s ease-out both}
+  .hero-inner>*:nth-child(2){animation-delay:.08s}
+  .hero-inner>*:nth-child(3){animation-delay:.16s}
+  .hero-inner>*:nth-child(4){animation-delay:.24s}
+  .hero-inner>*:nth-child(5){animation-delay:.32s}
+  .hero-inner>*:nth-child(6){animation-delay:.40s}
+}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+/* ================= About page ================= */
+
+.page-hero{position:relative;min-height:min(62vh,600px);display:grid;place-items:end center;text-align:center;
+  background:var(--pine) var(--about-hero) 30% 40%/cover no-repeat;padding:7rem 1.5rem clamp(3rem,7vw,5rem)}
+.page-hero .hero-overlay{background:rgba(14,42,30,.6)}
+.page-hero .hero-inner{max-width:720px}
+.page-hero .eyebrow{color:var(--gold-soft);font-size:.62rem;letter-spacing:.2em}
+.page-title{font-family:var(--serif);font-weight:500;color:var(--paper);font-size:clamp(2.6rem,5.4vw,4.4rem);line-height:1.05;margin:.9rem 0 .7rem}
+.page-sub{color:#E2D3B0;font-size:clamp(1rem,1.8vw,1.25rem);line-height:1.5}
+.about-section{padding:clamp(3.5rem,7vw,6rem) 0}
+.about-section.alt{background:var(--paper-2)}
+.prose{max-width:640px;margin-inline:auto}
+.prose h2{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin:.8rem 0 1.3rem}
+.prose p{color:var(--muted);font-size:1.05rem;line-height:1.75;margin-bottom:1.1rem}
+.prose.center{text-align:center}
+.prose .eyebrow{font-size:.72rem;line-height:1.6;margin-bottom:0}
+.story-figure{width:min(100%,900px);margin:clamp(2.4rem,4.5vw,3.2rem) auto 0}
+.story-figure img{display:block;width:100%;height:auto;border-radius:4px}
+.story-figure figcaption{font-size:.8rem;color:var(--muted);margin-top:.8rem;text-align:center}
+.year-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:1.25rem;max-width:1000px;margin-inline:auto}
+.band-media.social{background-image:var(--about-social);background-position:center 30%}
+.officers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:0 3rem;max-width:820px;margin:0 auto}
+.officer{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--line)}
+.officer dt{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-text)}
+.officer dd{font-family:var(--serif);font-size:1.2rem;color:var(--pine);text-align:right}
+.officer dd.placeholder{color:var(--muted)}
+.costs{max-width:640px;margin:0 auto}
+.costs dd{font-family:var(--serif);font-size:1.3rem;color:var(--pine);text-align:right}
+.costs dd span{display:block;font-family:var(--sans);font-size:.8rem;color:var(--muted);margin-top:.1rem}
+@media (max-width:600px){.costs dt{white-space:normal}.costs .officer{flex-direction:column;align-items:flex-start;gap:.3rem}.costs dd{text-align:left}}
+.timeline{list-style:none;max-width:760px;margin:clamp(2rem,4vw,2.8rem) auto 0}
+.timeline li{display:grid;grid-template-columns:110px 1fr;gap:0 2rem}
+.tl-year{font-family:var(--serif);font-size:2rem;line-height:1;color:var(--gold-text);padding-top:.15rem;text-align:right}
+.tl-body{border-left:1px solid var(--gold-soft);padding:0 0 2rem 2rem}
+.timeline li:last-child .tl-body{padding-bottom:0}
+.tl-body h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.45rem;line-height:1.1;margin-bottom:.5rem}
+.tl-body p{color:var(--muted);font-size:1rem;line-height:1.75}
+@media (max-width:600px){.timeline li{grid-template-columns:1fr}.tl-year{text-align:left;margin-bottom:.6rem}}
+.cost-summary{max-width:640px;margin:clamp(2.4rem,5vw,3.2rem) auto 0}
+.cost-summary h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.5rem;text-align:center;margin-bottom:.4rem}
+.officers-note{max-width:640px;margin:1.6rem auto 0;text-align:center;font-size:.85rem;line-height:1.7;color:var(--muted)}
+.costs dt{flex:none;white-space:nowrap}
+.costs .key{border-bottom:1px solid var(--gold-soft);padding:1.2rem 0}
+.costs .key dt{color:var(--pine)}
+.costs .key dd{font-size:1.8rem}
+.costs-link{text-align:center;margin-top:1.8rem}
+.costs-note{text-align:center;font-size:.8rem;margin-top:1.4rem}
+.join .section-head p.intro,.section-head p.intro{color:var(--muted);font-size:1.05rem;line-height:1.75;margin-top:1rem}
+.cta-strip.alt{background:var(--paper-2)}
+.cta-strip{padding:clamp(3rem,6vw,4.5rem) 0;text-align:center;background:var(--paper)}
+.cta-strip h2{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:clamp(1.8rem,3.4vw,2.5rem);margin:.6rem 0 1rem}
+.cta-strip p{color:var(--muted);max-width:560px;margin:0 auto 1.6rem;line-height:1.75}
+.btn-outline.dark{color:var(--pine)}
+.btn-outline.dark:hover{color:var(--pine-dark)}
+
+/* ================= Charity page ================= */
+:root{--charity-hero:url("images/charity.jpg")}
+.page-hero.charity-hero{background:var(--pine) var(--charity-hero) center 35%/cover no-repeat}
+.charity-list{max-width:980px;margin:0 auto}
+.charity-entry{display:grid;grid-template-columns:280px 1fr;gap:1.5rem 3rem;padding:clamp(2rem,4vw,2.8rem) 0;border-top:1px solid var(--line)}
+.charity-entry:last-child{border-bottom:1px solid var(--line)}
+.charity-entry h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.75rem;line-height:1.1;margin:.5rem 0 1rem}
+.charity-entry .fixture-tag{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-text)}
+.charity-entry .body p{color:var(--muted);font-size:1rem;line-height:1.75;margin-bottom:1rem}
+.charity-entry .body p:last-child{margin-bottom:0}
+@media (max-width:820px){.charity-entry{grid-template-columns:1fr}}
+.about-section .section-head p.intro{color:var(--muted);font-size:1.05rem;line-height:1.75;margin-top:1rem}
+.timeline.months{margin-top:clamp(2.6rem,5vw,3.4rem)}
+.timeline.months li{grid-template-columns:190px 1fr}
+.timeline.months .tl-year{font-size:1.6rem}
+@media (max-width:600px){.timeline.months li{grid-template-columns:1fr}}
+.this-year{max-width:720px}
+.charity-entry .cause{border-left:2px solid var(--gold-soft);padding-left:1.2rem}
+.charity-entry .cause .fixture-tag{margin-bottom:.5rem}
+.charity-entry .cause h3{margin:0 0 .9rem}
+.charity-entry .cause h3.tba{font-size:1.35rem;color:var(--muted);font-style:italic}
+.org-note{font-size:.9rem;color:var(--muted);margin-top:-.4rem}
+.inline-link{color:var(--fairway);border-bottom:1px solid rgba(31,107,74,.35)}
+.inline-link:hover{color:var(--pine);border-color:var(--pine)}
+.this-year .officer{align-items:flex-start}
+.prog-name{display:block;font-family:var(--serif);font-weight:500;font-size:1.3rem;color:var(--pine);margin-bottom:.3rem}
+.this-year dt{width:220px;padding-top:.3rem}
+.this-year dd{font-family:var(--sans);font-size:.98rem;line-height:1.6;color:var(--muted);text-align:left;flex:1}
+.plan-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:1.5rem 2.5rem;max-width:1000px;margin:clamp(2.6rem,5vw,3.4rem) auto 0;padding-top:clamp(2rem,4vw,2.6rem);border-top:1px solid var(--line)}
+.plan-notes .fixture-tag{font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-text);margin-bottom:.6rem}
+.plan-notes p:not(.fixture-tag){color:var(--muted);font-size:.95rem;line-height:1.7}
+.gift-aid{max-width:640px;margin:clamp(2rem,4vw,2.6rem) auto 0;text-align:center;color:var(--muted);font-size:.95rem;line-height:1.7}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="Essex County Golf Lodge, home">
+      <span class="brand-emblem" aria-hidden="true"></span>
+      <span class="brand-name">Essex County Golf Lodge</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      <a href="about.html">About</a>
+      <a href="https://essexfreemasons.org.uk/" target="_blank" rel="noopener noreferrer">Discover Freemasonry</a>
+      <a href="charity.html" class="active" aria-current="page">Charity</a>
+      <a href="index.html#join" class="nav-join">Join</a>
+      <a href="index.html#members">Members</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero charity-hero">
+  <div class="hero-overlay"></div>
+  <div class="hero-inner">
+    <p class="eyebrow">Lodge No. 10045 &nbsp;·&nbsp; Province of Essex</p>
+    <h1 class="page-title">Charity &amp; Giving</h1>
+    <p class="page-sub">Supporting local communities through friendship, fundraising and Freemasonry</p>
+  </div>
+</section>
+
+<section class="about-section">
+  <div class="container prose center">
+    <p class="eyebrow gold">Charity</p>
+    <h2>Making a difference, together</h2>
+    <p>Charity is one of the four principles of Freemasonry, alongside friendship, integrity and respect, and it sits at the heart of Lodge life.</p>
+    <p>Through our meetings, golf days and social occasions, we raise money for causes that matter to our members, helping to make a positive difference to communities across Essex and beyond.</p>
+  </div>
+</section>
+
+<section class="about-section alt">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow gold">Our causes</p>
+      <h2>Five causes we support every year</h2>
+      <p class="intro">Our five causes are permanent. The organisation we support for each one is agreed by the Lodge, and may change over time.</p>
+    </div>
+    <div class="charity-list">
+      <article class="charity-entry">
+        <div class="cause">
+          <p class="fixture-tag">End-of-life care</p>
+          <h3>St Clare Hospice</h3>
+          <p class="org-note">Our chosen hospice</p>
+          <a href="https://stclarehospice.org.uk" target="_blank" rel="noopener noreferrer" class="textlink">Visit St Clare Hospice</a>
+        </div>
+        <div class="body">
+          <p>St Clare Hospice is a local charity providing specialist palliative care for people living with a life-limiting illness in West Essex and on the borders of East Hertfordshire. From its home at Hastingwood, near Harlow, it cares for people at its inpatient unit, in the community and in their own homes, with physical, emotional and spiritual support for patients and their families.</p>
+          <p>End-of-life care is one of our permanent causes, supported through an Essex hospice chosen by our members.</p>
+        </div>
+      </article>
+      <article class="charity-entry">
+        <div class="cause">
+          <p class="fixture-tag">Children</p>
+          <h3>TLC Essex</h3>
+          <a href="https://www.tlcessex.org.uk" target="_blank" rel="noopener noreferrer" class="textlink">Visit TLC Essex</a>
+        </div>
+        <div class="body">
+          <p>Teddies for Loving Care began in Essex in 2001, started by local Freemasons. It provides teddy bears to hospital A&amp;E departments across the county, for staff to give to children who arrive frightened, hurt or unwell. Every child keeps their teddy.</p>
+          <p>The idea has since spread to Freemasons across England and Wales, but it remains a proudly Essex charity, and one the Lodge is pleased to support.</p>
+        </div>
+      </article>
+      <article class="charity-entry">
+        <div class="cause">
+          <p class="fixture-tag">Men's mental health</p>
+          <h3>Maldon Men's Shed</h3>
+          <a href="https://www.facebook.com/groups/423105804783255/" target="_blank" rel="noopener noreferrer" class="textlink">Visit Maldon Men's Shed on Facebook</a>
+        </div>
+        <div class="body">
+          <p>A community workshop in the Old Mortuary building on London Road, Maldon, where men can meet, talk and work together on practical projects such as woodwork.</p>
+          <p>Men's sheds tackle loneliness and isolation by giving men a place to connect and share skills. Maldon Men's Shed is a registered local charity.</p>
+        </div>
+      </article>
+      <article class="charity-entry">
+        <div class="cause">
+          <p class="fixture-tag">Young people and sport</p>
+          <h3>Active Essex Foundation</h3>
+          <a href="https://www.activeessexfoundation.org" target="_blank" rel="noopener noreferrer" class="textlink">Visit Active Essex Foundation</a>
+        </div>
+        <div class="body">
+          <p>An independent Essex charity, founded in 2016, that uses sport and physical activity to support some of the most disadvantaged communities in the county. Much of its work is with young people facing inequality or at risk within their communities.</p>
+          <p>Working through trusted local organisations, it uses sport to build confidence, improve physical and mental wellbeing and raise aspirations. Sport is at the heart of its work, much as golf is at the heart of ours.</p>
+        </div>
+      </article>
+      <article class="charity-entry">
+        <div class="cause">
+          <p class="fixture-tag">Veterans</p>
+          <h3>On Course Foundation</h3>
+          <a href="https://www.oncoursefoundation.com" target="_blank" rel="noopener noreferrer" class="textlink">Visit On Course Foundation</a>
+        </div>
+        <div class="body">
+          <p>A UK charity, founded in 2010, that supports the recovery of wounded, injured and sick Armed Forces personnel and veterans through golf. Its coaching, courses and social events help rebuild confidence, mental wellbeing and a sense of purpose, whatever a person's golfing ability.</p>
+          <p>It also helps former Service personnel find training and work in the golf industry as they move into civilian life. Essex, home to Colchester Garrison, has long-standing ties with the Armed Forces.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="about-section">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow gold">2027/28 programme</p>
+      <h2>Our charitable programme for 2027/28</h2>
+    </div>
+    <dl class="costs this-year">
+      <div class="officer"><dt>The Master's charity</dt><dd>Named by the new Master at his installation in April 2027, with our donation made at the end of his year</dd></div>
+      <div class="officer"><dt>Featured charity</dt><dd><strong class="prog-name">Kids Inspire</strong>A children's mental health charity in Essex and Suffolk, offering free trauma support to young people through one-to-one and group sessions, with priority for families on lower incomes. <a href="https://www.kidsinspire.org.uk" target="_blank" rel="noopener noreferrer" class="inline-link">Visit Kids Inspire</a></dd></div>
+      <div class="officer"><dt>Featured charity</dt><dd>To be announced in 2027</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- FUTURE: "Our impact" section. Add only verified fundraising achievements and donation examples.
+<section class="about-section">
+  <div class="container prose center">
+    <p class="eyebrow gold">Our impact</p>
+    <h2>What your giving has done</h2>
+    <p>...</p>
+  </div>
+</section>
+-->
+
+<section class="about-section alt">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow gold">Annual giving plan</p>
+      <h2>How we give each year</h2>
+      <p class="intro">Our charitable year follows the Master's year, from April to March. From 2027, our giving follows a simple yearly plan, so we can support a range of causes and still respond when a new need arises.</p>
+    </div>
+    <div class="year-grid">
+      <article class="fixture">
+        <p class="fixture-tag">Every year</p>
+        <h3>Five Lodge charities</h3>
+        <p>One for each of our permanent causes, from end-of-life care to veterans.</p>
+      </article>
+      <article class="fixture">
+        <p class="fixture-tag">Changing each year</p>
+        <h3>Two featured charities</h3>
+        <p>Nominated by members or researched by our Charity Steward, giving us room to support new causes.</p>
+      </article>
+      <article class="fixture">
+        <p class="fixture-tag">Chosen by the Master</p>
+        <h3>The Master's charity</h3>
+        <p>Each new Worshipful Master names a charity close to his heart when he takes office.</p>
+      </article>
+    </div>
+    <ol class="timeline months">
+      <li>
+        <p class="tl-year">March and April</p>
+        <div class="tl-body"><h3>One year ends, another begins</h3><p>As each Master's year ends, the Lodge makes its donations to that year's charities. At our installation meeting, the new Master takes office and names his chosen charity.</p></div>
+      </li>
+      <li>
+        <p class="tl-year">Through the year</p>
+        <div class="tl-body"><h3>Getting to know our charities</h3><p>At each meeting, we spotlight one of the year's charities, so every member understands the difference our support makes.</p></div>
+      </li>
+      <li>
+        <p class="tl-year">November</p>
+        <div class="tl-body"><h3>The Lodge decides</h3><p>Members vote at our November meeting on the charities for the year ahead, ready for donations at the end of the Master's year. One-off gifts, such as taking up a matched funding offer, can still be agreed at any meeting.</p></div>
+      </li>
+    </ol>
+    <div class="plan-notes">
+      <div>
+        <p class="fixture-tag">Who leads it</p>
+        <p>Our Charity Steward, supported by the General Purposes Committee, which oversees the running of the Lodge. Donations are approved by the members at a Lodge meeting.</p>
+      </div>
+      <div>
+        <p class="fixture-tag">Wider Masonic charity</p>
+        <p>We also support the Masonic Charitable Foundation, Freemasonry's own charity, and the Province of Essex's Festival appeals, which raise money for it.</p>
+      </div>
+      <div>
+        <p class="fixture-tag">Where the money is held</p>
+        <p>In the Lodge's Relief Chest, a scheme run by the Masonic Charitable Foundation. It keeps funds ring-fenced for charity, lets us claim Gift Aid on eligible donations and keeps one complete record of our giving.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="about-section">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow gold">Raising funds</p>
+      <h2>Throughout the year</h2>
+    </div>
+    <div class="year-grid">
+      <article class="fixture">
+        <p class="fixture-tag">In the lodge room</p>
+        <h3>At our meetings</h3>
+        <p>Each meeting includes the alms collection, a charity collection taken during the meeting, and a raffle at the dinner afterwards.</p>
+      </article>
+      <article class="fixture">
+        <p class="fixture-tag">On the course</p>
+        <h3>At our golf days</h3>
+        <p>Our golf days and competitions are a chance to raise money while doing what we enjoy most.</p>
+      </article>
+      <article class="fixture">
+        <p class="fixture-tag">Socially</p>
+        <h3>At Lodge events</h3>
+        <p>Dinners, outings and other social occasions through the year all play their part.</p>
+      </article>
+    </div>
+    <p class="gift-aid">On eligible donations from qualifying UK taxpayers, Gift Aid adds 25p to every £1 given, at no extra cost to the donor.</p>
+  </div>
+</section>
+
+<section class="about-section alt">
+  <div class="container prose center">
+    <p class="eyebrow gold">Our principle</p>
+    <h2>Giving is always voluntary</h2>
+    <p>Every member is given the chance to give, at meetings, in raffles and at events. Some may be able to give more, some less, and some may not be in a position to give at all at a particular time. That is always understood and respected. No one should ever feel pressured to give more than he can afford, or more than he wishes to.</p>
+    <p>If a member is going through a difficult time, the Lodge Almoner, who looks after the wellbeing of members and their families, and the Masonic Charitable Foundation are there to help.</p>
+    <p>Any member can suggest a cause to our Charity Steward at any time, whether a local charity, one with a personal connection, or a fundraising challenge of their own, for the Lodge to consider at the November vote.</p>
+  </div>
+</section>
+
+<section class="cta-strip">
+  <div class="container">
+    <p class="eyebrow gold">Interested in joining?</p>
+    <h2>Start a conversation</h2>
+    <p>Whether you're already a Freemason or have never been inside a lodge, our Secretary, our Membership Officer or any of our members will be glad to hear from you.</p>
+    <a href="index.html#join" class="btn-outline dark">Ways to get in touch</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <span class="footer-emblem" role="img" aria-label="Essex County Golf Lodge emblem"></span>
+        <p class="footer-name">Essex County Golf Lodge</p>
+        <p class="footer-tag">Friendship forged on the fairways</p>
+        <p class="footer-est">Founded 2024</p>
+      </div>
+      <nav class="footer-col" aria-label="Footer">
+        <h2>Explore</h2>
+        <ul>
+          <li><a href="about.html">About the Lodge</a></li>
+          <li><a href="https://essexfreemasons.org.uk/" target="_blank" rel="noopener noreferrer">Discover Freemasonry</a></li>
+          <li><a href="index.html#golf">Golfing events</a></li>
+          <li><a href="charity.html">Charity and giving</a></li>
+          <li><a href="index.html#join">Joining the Lodge</a></li>
+          <li><a href="index.html#members">Members' area</a></li>
+        </ul>
+      </nav>
+      <div class="footer-col">
+        <h2>Get in touch</h2>
+        <address>
+          Saxon Hall<br>
+          Aviation Way<br>
+          Southend-on-Sea<br>
+          SS2 6UN
+        </address>
+        <p><a href="mailto:secretary@essexcgl.org.uk">secretary@essexcgl.org.uk</a></p>
+        <p><a href="https://www.google.com/maps/search/?api=1&amp;query=Saxon+Hall%2C+Aviation+Way%2C+Southend-on-Sea+SS2+6UN" target="_blank" rel="noopener noreferrer">View Saxon Hall on a map</a></p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>Lodge No. 10045 &nbsp;·&nbsp; Province of Essex &nbsp;·&nbsp; United Grand Lodge of England</p>
+      <p>&copy; <span id="year">2026</span> Essex County Golf Lodge &nbsp;·&nbsp; <a href="privacy.html">Privacy policy</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Keeps the copyright year current
+document.getElementById('year').textContent=new Date().getFullYear();
+// Opens and closes the menu on phones
+(function(){
+  var btn=document.querySelector('.menu-toggle'), nav=document.getElementById('site-nav');
+  btn.addEventListener('click',function(){
+    var open=nav.classList.toggle('open');
+    btn.setAttribute('aria-expanded',open);
+    btn.textContent=open?'Close':'Menu';
+  });
+  nav.addEventListener('click',function(e){
+    if(e.target.tagName==='A'){nav.classList.remove('open');btn.setAttribute('aria-expanded','false');btn.textContent='Menu';}
+  });
+})();
+</script>
+</body>
+</html>
