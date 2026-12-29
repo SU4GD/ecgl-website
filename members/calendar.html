@@ -379,8 +379,15 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .info-list dt{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-text);margin-bottom:.25rem}
 .info-list dd{font-size:.92rem;color:var(--muted);line-height:1.6}
 .side-note{font-size:.82rem;color:var(--muted);font-style:italic;margin-top:.8rem}
-.doc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:1rem}
-.doc{background:#fff;border:1px solid var(--line);border-radius:4px;padding:1.3rem 1.4rem;display:flex;flex-direction:column;gap:.3rem}
+.cal-main > * + *{margin-top:1.2rem}
+.docs-box{scroll-margin-top:90px}
+.guide-section.back-only{padding-top:0}
+.add-box{margin-top:1.2rem}
+.docs-box .doc-list{margin-top:1rem}
+/* On phones: calendar, then upcoming events and good to know, then documents */
+@media (max-width:960px){.cal-main{display:contents}.cal-main > * + *{margin-top:0}.cal-box{order:1}.day-detail{order:2}.cal-side{order:3}.docs-box{order:4}.add-box{order:5}}
+.doc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:1rem}
+.doc{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:1.3rem 1.4rem;display:flex;flex-direction:column;gap:.3rem}
 .doc-title{font-family:var(--serif);font-weight:500;font-size:1.2rem;color:var(--pine)}
 .doc-desc,.doc-date{font-size:.88rem;color:var(--muted)}
 .doc a{align-self:flex-start;margin-top:.6rem;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--fairway);border-bottom:1px solid rgba(31,107,74,.35)}
@@ -442,6 +449,15 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
           </ul>
         </div>
         <div class="day-detail" id="dayDetail" aria-live="polite" hidden></div>
+        <div class="side-box docs-box" id="documents" aria-labelledby="docs-h">
+          <h2 class="side-title" id="docs-h">Meeting documents</h2>
+          <p class="side-sub">Summons, minutes and papers</p>
+          <div class="doc-list" id="docList"></div>
+        </div>
+        <div class="guide-notice add-box">
+          <h3 id="add-h">Something to add to the calendar?</h3>
+          <p>If you have an event you'd like added, email the Secretary at <a href="mailto:secretary@essexcgl.org.uk?subject=Calendar%20event%20request">secretary@essexcgl.org.uk</a> with the date, time, venue and a short description.</p>
+        </div>
       </div>
 
       <aside class="cal-side">
@@ -466,22 +482,8 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
   </div>
 </section>
 
-<section class="guide-section alt" id="documents" aria-labelledby="docs-h">
+<section class="guide-section back-only">
   <div class="container">
-    <div class="guide-head">
-      <p class="eyebrow">Summons, minutes and papers</p>
-      <h2 id="docs-h">Meeting documents</h2>
-    </div>
-    <div class="doc-list" id="docList"></div>
-  </div>
-</section>
-
-<section class="guide-section" aria-labelledby="add-h">
-  <div class="container guide-narrow">
-    <div class="guide-notice">
-      <h3 id="add-h">Something to add to the calendar?</h3>
-      <p>If you have an event you'd like added, email the Secretary at <a href="mailto:secretary@essexcgl.org.uk?subject=Calendar%20event%20request">secretary@essexcgl.org.uk</a> with the date, time, venue and a short description.</p>
-    </div>
     <p class="final-back dark"><a href="index.html" class="textlink">Back to the members' dashboard</a></p>
   </div>
 </section>
