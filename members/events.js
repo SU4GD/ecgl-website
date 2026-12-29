@@ -5,7 +5,7 @@
  * Do not type meeting dates into any page: add them here only.
  *
  * TO ADD AN EVENT, copy this pattern inside the square brackets:
- * { date: '2027-04-07', title: 'Installation Meeting', type: 'meeting', time: '5:00 PM', location: 'Saxon Hall, Aviation Way, Southend-on-Sea SS2 6UN' },
+ * { date: '2027-04-07', title: 'Installation Meeting', type: 'meeting', time: '5:00 PM', location: 'The Square at Upminster, Deyncourt Gardens, Upminster RM14 1DF' },
  *
  * type:  'meeting' Lodge meetings (shown as "Next meeting" on the dashboard)
  *        'loi'     Lodge of Instruction
