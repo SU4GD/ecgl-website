@@ -18,12 +18,28 @@
  * Only add confirmed dates.
  */
 window.ECGL_EVENTS = [
-  // ===== DEVELOPMENT SAMPLES: DELETE THIS BLOCK BEFORE PUBLICATION =====
-  { date: '2027-01-13', title: 'SAMPLE: Lodge of Instruction', type: 'loi', time: '7:30 PM', description: 'Development test only' },
-  { date: '2027-01-20', title: 'SAMPLE: Golf day', type: 'golf', description: 'Development test only' },
-  { date: '2027-01-20', title: 'SAMPLE: General Purposes Committee', type: 'gp', time: '8:00 PM', description: 'Development test only' },
-  { date: '2027-02-17', title: 'SAMPLE: Lodge meeting', type: 'meeting', time: '5:00 PM', description: 'Development test only' },
-  // ===== END OF DEVELOPMENT SAMPLES =====
+  // ===== 2027 MEETINGS (confirmed by the Secretary, Dec 2026; start times to be added) =====
+  { date: '2027-04-07', title: 'Installation Meeting', type: 'meeting', location: 'The Square at Upminster, Deyncourt Gardens, Upminster RM14 1DF', description: 'Installation of Iain Thompson' },
+  { date: '2027-07-21', title: 'Lodge Meeting', type: 'meeting', location: 'The Square at Upminster, Deyncourt Gardens, Upminster RM14 1DF' },
+  { date: '2027-09-18', title: 'Lodge Meeting', type: 'meeting', location: 'Venue to be confirmed' },
+  { date: '2027-11-17', title: 'Lodge Meeting', type: 'meeting', location: 'The Square at Upminster, Deyncourt Gardens, Upminster RM14 1DF' },
+
+  // ===== PROVINCIAL EVENTS =====
+  { date: '2027-03-18', title: 'Provincial Grand Lodge meeting', type: 'other', location: "Freemasons' Hall, Great Queen Street, London WC2B 5AZ" },
+
+  // ===== LODGE OF INSTRUCTION (PROVISIONAL): three Sundays before each meeting, 10am, location to be announced =====
+  { date: '2027-03-21', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-03-28', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-04-04', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-07-04', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-07-11', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-07-18', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-08-29', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-09-05', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-09-12', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-10-31', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-11-07', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
+  { date: '2027-11-14', title: 'Lodge of Instruction (provisional)', type: 'loi', time: '10:00 AM', location: 'Location to be announced' },
 
 ];
 

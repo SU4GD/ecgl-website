@@ -610,7 +610,10 @@ document.getElementById('year').textContent=new Date().getFullYear();
   function upcoming(){
     var t=new Date(); t.setHours(0,0,0,0); var lim=new Date(t); lim.setMonth(lim.getMonth()+3);
     var list=events.filter(function(e){var d=new Date(e.date+'T00:00:00'); return d>=t&&d<=lim;}).sort(function(a,b){return a.date<b.date?-1:1;});
-    document.getElementById('upcomingList').innerHTML=list.length?list.map(function(e){return evHtml(e,true);}).join(''):'<p class="empty-note">No events have been added for the next three months yet.</p>';
+    // Nothing in the next three months? Show the next event that has been added, however far ahead
+    var later=events.filter(function(e){return new Date(e.date+'T00:00:00')>lim;}).sort(function(a,b){return a.date<b.date?-1:1;})[0];
+    document.getElementById('upcomingList').innerHTML=list.length?list.map(function(e){return evHtml(e,true);}).join(''):
+      (later?'<p class="empty-note">Nothing in the next three months. The next event is:</p>'+evHtml(later,true):'<p class="empty-note">No events have been added yet.</p>');
   }
   function documents(){
     var list=docs.slice().sort(function(a,b){return (b.date||'')<(a.date||'')?-1:1;});
