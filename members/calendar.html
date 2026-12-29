@@ -352,13 +352,14 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .cal-dots{display:flex;gap:3px;flex-wrap:wrap}
 @media (max-width:600px){.cal-day{min-height:46px;font-size:.8rem;padding:.25rem .3rem}.cal-box{padding:1rem}}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
-.dot.meeting{background:var(--pine)}
-.dot.loi{background:var(--gold)}
-.dot.gp{background:var(--fairway)}
-.dot.golf{background:#7FA88C}
-.dot.social{background:var(--gold-soft)}
-.dot.other{background:#9A9A92}
-.cal-day.selected .dot.meeting{background:var(--paper)}
+/* Event colours: each type a clearly different colour */
+.dot.meeting{background:#1F4E79}  /* navy */
+.dot.loi{background:#7A4E9E}      /* purple */
+.dot.gp{background:#A23B45}       /* burgundy */
+.dot.golf{background:#3E9B5F}     /* green */
+.dot.social{background:#E0A030}   /* amber */
+.dot.other{background:#9A9A92}    /* grey */
+.cal-day.selected .dot{box-shadow:0 0 0 2px var(--paper)}
 .cal-legend{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
 .cal-legend li{display:flex;align-items:center;gap:.45rem;font-size:.82rem;color:var(--muted)}
 .day-detail{margin-top:1.2rem;border-left:4px solid var(--gold)}
@@ -502,6 +503,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
           <li><a href="../about.html">About the Lodge</a></li>
           <li><a href="https://essexfreemasons.org.uk/" target="_blank" rel="noopener noreferrer">Discover Freemasonry</a></li>
           <li><a href="../index.html#golf">Golfing events</a></li>
+          <li><a href="../golf-news.html">Golf reports</a></li>
           <li><a href="../charity.html">Charity and giving</a></li>
           <li><a href="../index.html#join">Joining the Lodge</a></li>
           <li><a href="index.html">Members' area</a></li>
@@ -543,10 +545,23 @@ document.getElementById('year').textContent=new Date().getFullYear();
 })();
 </script>
 <script src="events.js"></script>
+<script src="golf.js"></script>
 <script>
 (function(){
   var TYPES={meeting:'Lodge meeting',loi:'Lodge of Instruction',gp:'General Purposes',golf:'Golf',social:'Social event',other:'Other event'};
-  var events=(window.ECGL_EVENTS||[]).filter(function(e){return e&&e.date;});
+  var golf=[];
+  ((window.ECGL_GOLF||{}).events||[]).forEach(function(e){
+    if(!e||!e.date) return;
+    var desc=[e.description,e.contact?'Contact: '+e.contact:''].filter(Boolean).join(' · ');
+    // Events over more than one day appear on each day
+    var day=new Date(e.date+'T12:00:00'), last=new Date((e.endDate||e.date)+'T12:00:00'), n=1, total=Math.round((last-day)/864e5)+1;
+    while(day<=last&&n<=14){
+      var k=day.getFullYear()+'-'+String(day.getMonth()+1).padStart(2,'0')+'-'+String(day.getDate()).padStart(2,'0');
+      golf.push({date:k,title:e.title+(total>1?' (day '+n+' of '+total+')':''),type:'golf',time:n===1?e.time:'',location:e.venue,description:desc});
+      day.setDate(day.getDate()+1); n++;
+    }
+  });
+  var events=(window.ECGL_EVENTS||[]).concat(golf).filter(function(e){return e&&e.date;});
   var docs=(window.ECGL_DOCUMENTS||[]).filter(function(d){return d&&d.file;});
   var months=['January','February','March','April','May','June','July','August','September','October','November','December'];
   var dows=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];

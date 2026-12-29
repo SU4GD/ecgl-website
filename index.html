@@ -186,6 +186,18 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
   .hero-inner>*:nth-child(6){animation-delay:.40s}
 }
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+/* ---- From the fairway (latest public golf reports, filled in by golf-public.js) ---- */
+.fairway-news{margin-top:clamp(3.5rem,7vw,5.5rem);padding-top:clamp(3rem,6vw,4.5rem);border-top:1px solid var(--line)}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:1.25rem;max-width:1000px;margin:0 auto}
+.news-card{background:var(--paper);border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.news-card:hover{transform:translateY(-4px);border-color:var(--gold)}
+.news-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.news-body{padding:1.6rem 1.6rem 1.8rem;display:flex;flex-direction:column;flex:1}
+.news-body h3{font-family:var(--serif);font-weight:500;color:var(--pine);font-size:1.6rem;line-height:1.15;margin-bottom:.7rem}
+.news-body h3 a{color:inherit}
+.news-body p:not(.fixture-tag){color:var(--muted);font-size:.98rem;line-height:1.7;margin-bottom:1.1rem;flex:1}
+.news-body .textlink{align-self:flex-start}
+.news-all{text-align:center;margin-top:1.8rem}
 </style>
 </head>
 <body>
@@ -263,6 +275,15 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
       </article>
     </div>
     <p class="fixtures-note">Beyond the fixtures, there's almost always a member up for a casual round somewhere in the county, so you're rarely short of a playing partner.</p>
+
+    <div class="fairway-news" id="fairwayNewsWrap">
+      <div class="section-head news-head">
+        <p class="eyebrow gold">From the fairway</p>
+        <h2>Latest from our golf days</h2>
+      </div>
+      <div class="news-grid" id="fairwayNews"></div>
+      <p class="news-all"><a class="textlink" href="golf-news.html">All golf reports</a></p>
+    </div>
   </div>
 </section>
 
@@ -357,6 +378,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
           <li><a href="about.html">About the Lodge</a></li>
           <li><a href="https://essexfreemasons.org.uk/" target="_blank" rel="noopener noreferrer">Discover Freemasonry</a></li>
           <li><a href="#golf">Golfing events</a></li>
+          <li><a href="golf-news.html">Golf reports</a></li>
           <li><a href="charity.html">Charity and giving</a></li>
           <li><a href="#join">Joining the Lodge</a></li>
           <li><a href="#members">Members' area</a></li>
@@ -397,5 +419,7 @@ document.getElementById('year').textContent=new Date().getFullYear();
   });
 })();
 </script>
+<script src="members/golf.js"></script>
+<script src="golf-public.js"></script>
 </body>
 </html>

@@ -10,7 +10,8 @@
  * type:  'meeting' Lodge meetings (shown as "Next meeting" on the dashboard)
  *        'loi'     Lodge of Instruction
  *        'gp'      General Purposes Committee
- *        'golf'    golf days and competitions
+ *        'golf'    golf other than the Lodge's own golf events
+ *                  (Lodge golf events go in golf.js, which the calendar also reads)
  *        'social'  social events
  *        'other'   anything else
  * time, location and description are optional.
