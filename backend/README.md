@@ -1,8 +1,8 @@
-# Secretary's admin: the Amazon part
+# Secretary's admin and Meeting RSVP: the Amazon part
 
 This folder is server code. **Never upload it to the website bucket.** No passwords belong in this folder: this repository is public.
 
-Until this is set up, `members/secretary.html` runs as a preview: changes stay in the visitor's own browser.
+One function serves both pages: `members/secretary.html` (admin) and `members/dining.html` (Meeting RSVP). Until it is set up, both run as a preview: changes stay in the visitor's own browser.
 
 ## What it needs (in the Lodge's own AWS account, region eu-west-2)
 
@@ -30,6 +30,13 @@ Until this is set up, `members/secretary.html` runs as a preview: changes stay i
 5. **Function URL**: auth type NONE (the function checks the password itself). Leave the CORS box **unticked**: the code handles it.
 6. **Bucket CORS** (lets the Secretary's browser send PDFs to the bucket): allow method `PUT` and header `content-type` from the site's address.
 7. Put the Function URL in `members/live-data.js` (`ECGL_ADMIN_API`) and upload that file. The first sign-in copies the calendar over from `events.js`.
+8. The Secretary signs in, opens the meeting for RSVPs and saves. That also writes the members' pass the RSVP page needs (see below), so do this before telling members about it.
+
+## How members' replies are protected
+- No second sign-in. Each save on the admin page writes a "members' pass" into `members/live/site-data.js`, which sits behind the members' password. The RSVP page shows that pass when it sends a reply.
+- The pass only allows sending a reply, and changing a reply sent from the same device. It can't read the list or anybody else's reply.
+- To cancel the pass (for example, if it has been shared outside the Lodge), change `SESSION_SECRET`, then sign in to the admin page and save any meeting.
+- Bank transfer details are typed on the admin page and also go in `site-data.js`. Never put them in this repository.
 
 ## After it is live
 - Never use `aws s3 sync --delete`: it would delete the uploaded documents and `members/live/site-data.js`.

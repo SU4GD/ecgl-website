@@ -2,7 +2,8 @@
  * ECGL SECRETARY'S ADMIN: the part that runs on Amazon (AWS Lambda), not in the browser.
  * NEVER upload this folder to the website bucket. See README.md for what it needs.
  *
- * The admin page sends one kind of request: a POST containing { action: '...', ... }.
+ * Serves two pages: the Secretary's admin page, and the members' Meeting RSVP page (dining.html).
+ * Both send one kind of request: a POST containing { action: '...', ... }.
  * What it keeps, and where:
  *   - DynamoDB table (private): the calendar, the document list, every reply, and the table plans.
  *   - Website bucket: the PDFs, and members/live/site-data.js, which the members'
@@ -21,6 +22,10 @@ const LOCK_SECONDS = 15 * 60;   // ...before sign-in pauses for 15 minutes
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
 const COURSES = ['starters', 'secondCourse', 'mains', 'desserts'];
+const CHOICES = { starters: 'starter', secondCourse: 'secondCourse', mains: 'main', desserts: 'dessert' };
+const TITLES = ['Bro', 'WB', 'VWB', 'RWB'];
+const MOST_GUESTS = 4;          // for a member replying online. The Secretary can add up to 10
+const MOST_REPLIES = 300;       // for one meeting, as a safety stop
 
 // Kept together so the tests can swap in pretend versions
 export const services = {
@@ -60,6 +65,7 @@ function cleanEvent(e) {
       open: e.booking.open === true,
       closes: isDate(e.booking.closes) ? e.booking.closes : '',
       cost: Number.isFinite(cost) && cost >= 0 && cost < 10000 ? Math.round(cost * 100) / 100 : 0,
+      payment: text(e.booking.payment, 500), // bank details, shown to members paying by transfer
       menu: Object.fromEntries(COURSES.map((course) => [course,
         list(e.booking.menu?.[course]).slice(0, 20)
           .map((dish) => ({ name: text(dish?.name, 120), description: text(dish?.description, 300) }))
@@ -80,6 +86,7 @@ function cleanReply(r) {
   const dining = attending && r.dining === 'dining';
   return {
     id: isId(r.id) ? r.id : newId('r'),
+    title: TITLES.includes(r.title) ? r.title : '',
     name: text(r.name, 120),
     attendance: attending ? 'attending' : 'not-attending',
     dining: dining ? 'dining' : 'not-dining',
@@ -112,6 +119,17 @@ function requireSignIn(event) {
   const good = given && role === 'admin' && Number(expires) > now() &&
     crypto.timingSafeEqual(sha(given), sha(signature(`${role}.${expires}`)));
   if (!good) throw new Problem(401, 'Please sign in again.');
+}
+
+/*
+ * The members' pass. It is written into members/live/site-data.js, which sits behind the
+ * members' password, so anybody who can open the RSVP page already has it: no second sign-in.
+ * All it allows is sending a reply, and changing a reply sent from the same device.
+ */
+export const memberPass = () => `member.${crypto.createHmac('sha256', sha(`member|${env('SESSION_SECRET')}`)).update('member').digest('base64url')}`;
+function requireMember(event) {
+  const pass = (event.headers?.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!crypto.timingSafeEqual(sha(pass), sha(memberPass()))) throw new Problem(401, 'Please reload the page and try again.');
 }
 
 async function signIn({ password }) {
@@ -164,7 +182,7 @@ export function siteFile(site) {
 async function publish(site) {
   try {
     await services.s3.send(new PutObjectCommand({
-      Bucket: Bucket(), Key: 'members/live/site-data.js', Body: siteFile(site),
+      Bucket: Bucket(), Key: 'members/live/site-data.js', Body: `${siteFile(site)}window.ECGL_MEMBER_PASS = ${JSON.stringify(memberPass())};\n`,
       ContentType: 'text/javascript; charset=utf-8', CacheControl: 'no-cache'
     }));
   } catch (err) {
@@ -227,7 +245,7 @@ async function deleteDocument({ version, id }) {
 const replyKey = (meetingId, id) => ({ pk: `MEETING#${meetingId}`, sk: `REPLY#${id}` });
 function needMeeting(meetingId) { if (!isId(meetingId)) throw new Problem(400, 'Please choose a meeting.'); }
 
-async function getReplies({ meetingId }) {
+async function readReplies(meetingId) {
   needMeeting(meetingId);
   const replies = [];
   let ExclusiveStartKey;
@@ -236,8 +254,17 @@ async function getReplies({ meetingId }) {
     replies.push(...(page.Items || []).map(({ pk, sk, ...reply }) => reply));
     ExclusiveStartKey = page.LastEvaluatedKey;
   } while (ExclusiveStartKey);
+  return replies;
+}
+const withoutKey = ({ keyHash, ...reply }) => reply;
+
+async function getReplies({ meetingId }) {
+  const replies = await readReplies(meetingId);
   const saved = await db(new GetCommand({ TableName: TableName(), Key: planKey(meetingId) }));
-  return { replies, plan: saved.Item?.plan || null };
+  return { replies: replies.map(withoutKey), plan: saved.Item?.plan || null };
+}
+async function findReply(meetingId, id) {
+  return isId(id) ? (await db(new GetCommand({ TableName: TableName(), Key: replyKey(meetingId, id), ConsistentRead: true }))).Item : undefined;
 }
 
 async function saveReply({ meetingId, reply }) {
@@ -245,8 +272,55 @@ async function saveReply({ meetingId, reply }) {
   const site = await getSite();
   if (!site.events.some((e) => e.id === meetingId && e.type === 'meeting')) throw new Problem(404, 'That meeting is no longer in the calendar.');
   const saved = { ...cleanReply(reply), updatedAt: new Date().toISOString() };
-  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved } }));
+  // Kept, so a member can still change their own reply after the Secretary has edited it
+  const keyHash = (await findReply(meetingId, saved.id))?.keyHash;
+  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved, ...(keyHash && { keyHash }) } }));
   return { reply: saved };
+}
+
+/* ---------- Replies sent by members ---------- */
+const londonToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+const sameName = (a, b) => { const tidy = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return tidy(a) === tidy(b); };
+const keyFits = (item, key) => Boolean(item?.keyHash) && crypto.timingSafeEqual(Buffer.from(item.keyHash, 'hex'), sha(key ?? ''));
+
+function checkMenu(menu, onOffer, who) {
+  for (const course of COURSES) {
+    const names = list(onOffer?.[course]).map((dish) => dish.name), pick = menu[CHOICES[course]];
+    if (pick ? !names.includes(pick) : names.length && course !== 'secondCourse') throw new Problem(400, `Please choose from the menu for ${who}. If you can't see the right dishes, reload the page.`);
+  }
+}
+
+// "key" is a private code kept on the member's own device. Without it, a reply can't be read or changed.
+async function sendReply({ meetingId, reply, key }) {
+  needMeeting(meetingId);
+  const event = (await getSite()).events.find((e) => e.id === meetingId), today = londonToday(), closes = event?.booking?.closes;
+  if (event?.type !== 'meeting' || !event.booking?.open || event.date < today || (closes && closes < today)) throw new Problem(403, 'Replies for this meeting are closed. Please contact the Secretary.');
+  if (list(reply?.guests).length > MOST_GUESTS) throw new Problem(400, `You can add up to ${MOST_GUESTS} guests here. For more, please contact the Secretary.`);
+  const saved = { ...cleanReply(reply), updatedAt: new Date().toISOString() };
+  if (saved.dining === 'dining') {
+    checkMenu(saved.memberMenu, event.booking.menu, saved.name);
+    for (const guest of saved.guests) checkMenu(guest.menu, event.booking.menu, guest.name);
+    if (!saved.paymentMethod && event.booking.cost) throw new Problem(400, 'Please choose how you will pay.');
+  }
+  const replies = await readReplies(meetingId);
+  if (reply.id) {
+    if (!keyFits(replies.find((r) => r.id === reply.id), key)) throw new Problem(404, 'That reply can no longer be changed here. Please contact the Secretary.');
+  } else {
+    saved.id = newId('r');
+    key = crypto.randomBytes(24).toString('base64url');
+    if (replies.length >= MOST_REPLIES) throw new Problem(429, 'No more replies can be taken online. Please contact the Secretary.');
+  }
+  if (replies.some((r) => r.id !== saved.id && sameName(r.name, saved.name))) throw new Problem(409, `There is already a reply from ${saved.name}. To change it, use the device it was sent from, or contact the Secretary.`);
+  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved, keyHash: sha(key).toString('hex') } }));
+  return { reply: saved, key };
+}
+
+async function myReply({ meetingId, id, key }) {
+  needMeeting(meetingId);
+  const item = await findReply(meetingId, id);
+  if (!keyFits(item, key)) return { reply: null };
+  const { pk, sk, ...reply } = item;
+  return { reply: withoutKey(reply) };
 }
 
 async function deleteReply({ meetingId, id }) {
@@ -279,7 +353,7 @@ async function savePlan({ meetingId, plan }) {
 }
 
 async function clearReplies({ meetingId }) {
-  const { replies } = await getReplies({ meetingId });
+  const replies = await readReplies(meetingId);
   for (const reply of replies) await db(new DeleteCommand({ TableName: TableName(), Key: replyKey(meetingId, reply.id) }));
   await db(new DeleteCommand({ TableName: TableName(), Key: planKey(meetingId) }));
   return { deleted: replies.length };
@@ -287,6 +361,7 @@ async function clearReplies({ meetingId }) {
 
 /* ---------- Front door ---------- */
 const actions = { getSite, saveEvents, startUpload, finishUpload, deleteDocument, getReplies, saveReply, deleteReply, savePlan, clearReplies };
+const memberActions = { sendReply, myReply };
 
 function respond(statusCode, body) {
   return {
@@ -317,6 +392,10 @@ export const handler = async (event) => {
       body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body);
     } catch (err) { throw new Problem(400, 'That request could not be read.'); }
     if (body?.action === 'signIn') return respond(200, await signIn(body));
+    if (Object.hasOwn(memberActions, body?.action)) {
+      requireMember(event);
+      return respond(200, await memberActions[body.action](body));
+    }
     requireSignIn(event);
     if (!Object.hasOwn(actions, body?.action)) throw new Problem(400, 'Unknown request.');
     return respond(200, await actions[body.action](body));

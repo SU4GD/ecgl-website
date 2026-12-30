@@ -5,6 +5,7 @@
  */
 (function () {
   'use strict';
+  var service = window.ECGL_SERVICE, newId = service.newId, todayKey = service.todayKey, byDate = service.byDate;
 
   /* ===== 1. HELPERS ===== */
   var TYPES = { meeting: 'Lodge meeting', loi: 'Lodge of Instruction', gp: 'General Purposes', golf: 'Golf', social: 'Social event', other: 'Other event' };
@@ -25,14 +26,8 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function newId(prefix) {
-    var bytes = crypto.getRandomValues(new Uint8Array(8));
-    return prefix + '_' + Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-  }
-  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function longDate(k) { return new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
   function shortDate(k) { return new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
-  function byDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
   // The calendar shows times as "5:00 PM"; the time box on this page needs "17:00"
   function toBox(t) {
     var m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t || ''); if (!m) return '';
@@ -45,7 +40,7 @@
   function meetings() { return site.events.filter(function (e) { return e.type === 'meeting'; }).sort(byDate); }
   function current() { return site.events.find(function (e) { return e.id === meetingId; }); }
   function emptyMenu() { return { starters: [], secondCourse: [], mains: [], desserts: [] }; }
-  function booking(e) { return Object.assign({ open: false, closes: '', cost: 0, menu: emptyMenu() }, (e || {}).booking); }
+  function booking(e) { return Object.assign({ open: false, closes: '', cost: 0, payment: '', menu: emptyMenu() }, (e || {}).booking); }
 
   var toastTimer;
   function say(message, bad) {
@@ -74,84 +69,12 @@
   }
 
   /* ===== 2. WHERE THINGS ARE SAVED ===== */
-  var LIVE = Boolean(window.ECGL_ADMIN_API);
-
-  // LIVE: ask the admin service on Amazon
-  async function liveCall(action, details) {
-    var res, data;
-    try {
-      res = await fetch(window.ECGL_ADMIN_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessionStorage.getItem('ecglAdminToken') || '') },
-        body: JSON.stringify(Object.assign({ action: action }, details))
-      });
-    } catch (e) { throw new Error('Could not reach the website. Check your internet connection and try again.'); }
-    try { data = await res.json(); } catch (e) { data = {}; }
-    if (res.status === 401) { showSignIn('Your session has ended. Sign in again and carry on: nothing you have typed is lost.'); }
-    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
-    return data;
+  // The saving itself is in service.js, which the members' RSVP page shares
+  var LIVE = service.LIVE;
+  function call(action, details) {
+    return service.call(action, details, sessionStorageToken(), function () { showSignIn('Your session has ended. Sign in again and carry on: nothing you have typed is lost.'); });
   }
-
-  // PREVIEW: keep everything in this browser only, so the page can be tried safely
-  var PREVIEW_KEY = 'ecglAdminPreview2';
-  // Made-up people, so the preview has a full room to seat
-  function sampleReplies(id) {
-    var names = ['Albert Albatross', 'Billy Birdie', 'Charlie Caddie', 'Derek Driver', 'Eddie Eagle', 'Freddie Fairway', 'Gordon Green', 'Harry Handicap', 'Ivan Iron', 'Jimmy Jigger', 'Kenny Knickers', 'Larry Links', 'Monty Mashie', 'Norman Niblick', 'Oscar Overlap', 'Percy Putter', 'Quentin Quarter', 'Ronnie Rough', 'Sidney Sandtrap', 'Terry Teepeg', 'Vernon Vardon-Grip', 'Wally Wedge'];
-    var food = function (i) { return { starter: i % 3 ? 'Leek and potato soup' : 'Smoked salmon', secondCourse: '', main: i % 4 ? 'Roast beef' : 'Mushroom risotto', dessert: i % 2 ? 'Apple crumble' : 'Cheese and biscuits' }; };
-    var needs = { 1: 'No nuts', 8: 'Vegetarian', 13: 'Gluten free' }, all = {};
-    all[id] = names.map(function (name, i) {
-      return { id: 'r_sample' + i, name: name, attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food(i), dietary: needs[i] || '', paymentMethod: i % 3 ? 'bank-transfer' : 'pay-on-day',
-        guests: i % 5 === 2 ? [{ id: 'g_sample' + i, name: name.split(' ')[0] + '’s Guest', menu: food(i + 1), dietary: '' }] : [] };
-    }).concat([
-      { id: 'r_sampleA', name: 'Bertie Bunker', attendance: 'attending', dining: 'not-dining', apologies: '', memberMenu: null, dietary: '', paymentMethod: '', guests: [] },
-      { id: 'r_sampleB', name: 'Morris Mulligan', attendance: 'not-attending', dining: 'not-dining', apologies: 'Away with work', memberMenu: null, dietary: '', paymentMethod: '', guests: [] }
-    ]);
-    return all;
-  }
-  function startingEvents() {
-    return (window.ECGL_EVENTS || []).filter(function (e) { return e && e.date; }).map(function (e) {
-      return Object.assign({}, e, { id: e.id || newId('ev') });
-    });
-  }
-  function previewStore() {
-    var saved = null;
-    try { saved = JSON.parse(localStorage.getItem(PREVIEW_KEY)); } catch (e) { /* start afresh */ }
-    if (saved && saved.site) return saved;
-    var events = startingEvents(), next = events.filter(function (e) { return e.type === 'meeting' && e.date >= todayKey(); }).sort(byDate)[0];
-    if (next) {
-      next.booking = { open: true, closes: '', cost: 35, menu: {
-        starters: [{ name: 'Leek and potato soup', description: 'SAMPLE' }, { name: 'Smoked salmon', description: 'SAMPLE' }], secondCourse: [],
-        mains: [{ name: 'Roast beef', description: 'SAMPLE' }, { name: 'Mushroom risotto', description: 'SAMPLE' }],
-        desserts: [{ name: 'Apple crumble', description: 'SAMPLE' }, { name: 'Cheese and biscuits', description: 'SAMPLE' }] } };
-    }
-    return {
-      site: { version: 1, events: events, documents: (window.ECGL_DOCUMENTS || []).map(function (d) { return Object.assign({ id: newId('doc') }, d); }) },
-      replies: next ? sampleReplies(next.id) : {}
-    };
-  }
-  var preview = null;
-  async function previewCall(action, d) {
-    preview = preview || previewStore();
-    preview.plans = preview.plans || {};
-    var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
-    if (action === 'getSite') result = s;
-    if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }
-    if (action === 'finishUpload') {
-      s.documents.push(Object.assign({}, d.document, { file: 'documents/SAMPLE-delete-before-publication.pdf' })); s.version++; result = s;
-    }
-    if (action === 'deleteDocument') { s.documents = s.documents.filter(function (x) { return x.id !== d.id; }); s.version++; result = s; }
-    if (action === 'getReplies') result = { replies: list, plan: preview.plans[d.meetingId] || null };
-    if (action === 'savePlan') { preview.plans[d.meetingId] = d.plan; result = { plan: d.plan }; }
-    if (action === 'saveReply') {
-      preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.reply.id; }).concat(d.reply); result = { reply: d.reply };
-    }
-    if (action === 'deleteReply') preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.id; });
-    if (action === 'clearReplies') { preview.replies[d.meetingId] = []; delete preview.plans[d.meetingId]; }
-    Object.keys(preview.replies).forEach(function (id) { if (!s.events.some(function (e) { return e.id === id; })) { delete preview.replies[id]; delete preview.plans[id]; } });
-    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(preview)); } catch (e) { /* storage blocked: the preview still works until the page is closed */ }
-    return JSON.parse(JSON.stringify(result));
-  }
-  var call = LIVE ? liveCall : previewCall;
+  function sessionStorageToken() { try { return sessionStorage.getItem('ecglAdminToken') || ''; } catch (e) { return ''; } }
 
   async function saveEvents(events) {
     site = await call('saveEvents', { version: site.version, events: events });
@@ -189,7 +112,7 @@
   });
   $('resetPreview').addEventListener('click', async function () {
     if (!(await ask('Reset the preview?', 'This puts the preview back to how it started. Nothing on the real site is affected.', 'Reset'))) return;
-    try { localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* nothing was stored */ }
+    service.resetPreview();
     dirty = false; location.reload();
   });
 
@@ -244,6 +167,9 @@
     $('mTitle').value = e.title; $('mDate').value = e.date; $('mTime').value = toBox(e.time);
     $('mPlace').value = e.location || ''; $('mNotes').value = e.description || '';
     $('mOpen').checked = b.open; $('mCloses').value = b.closes; $('mCost').value = b.cost ? b.cost.toFixed(2) : '';
+    // A meeting not set up yet starts with the bank details used last time
+    var last = meetings().filter(function (x) { return x.booking && x.booking.payment; }).pop();
+    $('mPayment').value = e.booking ? b.payment : last ? last.booking.payment : '';
     menu = JSON.parse(JSON.stringify(Object.assign(emptyMenu(), b.menu)));
     drawMenu(); meetingDay(); closesDay();
   }
@@ -289,7 +215,7 @@
         await saveEvents(site.events.map(function (ev) {
           return ev.id !== id ? ev : Object.assign({}, ev, {
             title: $('mTitle').value.trim(), date: $('mDate').value, time: fromBox($('mTime').value), location: $('mPlace').value.trim(), description: $('mNotes').value.trim(),
-            booking: { open: open, closes: $('mCloses').value, cost: Number($('mCost').value) || 0, menu: tidy }
+            booking: { open: open, closes: $('mCloses').value, cost: Number($('mCost').value) || 0, payment: $('mPayment').value.trim(), menu: tidy }
           });
         }));
         drawMeeting(); say('Meeting saved.');
@@ -319,13 +245,14 @@
       replies = data.replies; $('rsvpStatus').textContent = ''; $('rsvpBody').hidden = false; drawReplies();
     } catch (err) { $('rsvpStatus').textContent = err.message; }
   }
+  function named(r) { return (r.title ? r.title + ' ' : '') + r.name; }
   // One entry for everybody eating, guests included
   function diners() {
     var out = [];
     replies.forEach(function (r) {
       if (r.dining !== 'dining') return;
-      out.push({ key: r.id, host: r.id, name: r.name, menu: r.memberMenu || {}, dietary: r.dietary });
-      (r.guests || []).forEach(function (g) { out.push({ key: r.id + ':' + g.id, host: r.id, short: g.name, name: g.name + ' (guest of ' + r.name + ')', menu: g.menu || {}, dietary: g.dietary }); });
+      out.push({ key: r.id, host: r.id, sort: r.name, name: named(r), menu: r.memberMenu || {}, dietary: r.dietary });
+      (r.guests || []).forEach(function (g) { out.push({ key: r.id + ':' + g.id, host: r.id, sort: r.name + ' ' + g.name, short: g.name, name: g.name + ' (guest of ' + named(r) + ')', menu: g.menu || {}, dietary: g.dietary }); });
     });
     return out;
   }
@@ -356,7 +283,7 @@
       var coming = r.attendance === 'attending', eat = r.dining === 'dining';
       var detail = !coming ? (r.apologies ? '“' + esc(r.apologies) + '”' : 'No message') : !eat ? 'Meeting only' :
         esc(menuWords(r.memberMenu)) + (r.guests || []).map(function (g) { return '<br><b>Guest: ' + esc(g.name) + '</b> ' + esc(menuWords(g.menu)); }).join('');
-      return '<tr><th scope="row">' + esc(r.name) + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
+      return '<tr><th scope="row">' + esc(named(r)) + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
         '</td><td class="act"><button type="button" class="link" data-edit="' + esc(r.id) + '" aria-label="Edit ' + esc(r.name) + '">Edit</button> <button type="button" class="link danger" data-delete="' + esc(r.id) + '" aria-label="Delete ' + esc(r.name) + '">Delete</button></td></tr>';
     }).join('') : '<tr><td colspan="5" class="hint">No replies yet. Use “Add a reply” for anyone who tells you by phone or email.</td></tr>';
     $('clearReplies').hidden = !(replies.length && e.date < todayKey());
@@ -374,8 +301,8 @@
     var rows = [['Name', 'Guest of', 'Attending', 'Dining'].concat(COURSES.map(function (c) { return c.one; }), ['Dietary', 'Payment', 'Apologies'])];
     replies.forEach(function (r) {
       var pick = function (m) { return COURSES.map(function (c) { return (m || {})[c.choice] || ''; }); };
-      rows.push([r.name, '', r.attendance === 'attending' ? 'Yes' : 'No', r.dining === 'dining' ? 'Yes' : 'No'].concat(pick(r.memberMenu), [r.dietary, PAYMENT[r.paymentMethod] || '', r.apologies]));
-      (r.guests || []).forEach(function (g) { rows.push([g.name, r.name, 'Yes', 'Yes'].concat(pick(g.menu), [g.dietary, '', ''])); });
+      rows.push([named(r), '', r.attendance === 'attending' ? 'Yes' : 'No', r.dining === 'dining' ? 'Yes' : 'No'].concat(pick(r.memberMenu), [r.dietary, PAYMENT[r.paymentMethod] || '', r.apologies]));
+      (r.guests || []).forEach(function (g) { rows.push([g.name, named(r), 'Yes', 'Yes'].concat(pick(g.menu), [g.dietary, '', ''])); });
     });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
@@ -420,7 +347,7 @@
   function openReply(r) {
     editing = r; guestList = r ? JSON.parse(JSON.stringify(r.guests || [])) : [];
     $('replyTitle').textContent = r ? 'Edit reply' : 'Add a reply';
-    $('rName').value = r ? r.name : ''; $('rApology').value = r ? r.apologies || '' : ''; $('rDiet').value = r ? r.dietary || '' : ''; $('rPay').value = r ? r.paymentMethod || '' : '';
+    $('rTitle').value = r ? r.title || '' : ''; $('rName').value = r ? r.name : ''; $('rApology').value = r ? r.apologies || '' : ''; $('rDiet').value = r ? r.dietary || '' : ''; $('rPay').value = r ? r.paymentMethod || '' : '';
     $('replyForm').elements.kind.value = !r ? 'dining' : r.attendance !== 'attending' ? 'apologies' : r.dining === 'dining' ? 'dining' : 'attending';
     $('replyMenu').innerHTML = selects('pick', r && r.memberMenu); drawGuests(); replySections(); problem('replyProblem', '');
     $('replyDialog').showModal();
@@ -443,7 +370,7 @@
     if (eat && guestList.some(function (g) { return !g.name; })) return problem('replyProblem', 'Every guest needs a name.');
     if (replies.some(function (r) { return r !== editing && r.name.toLowerCase() === name.toLowerCase(); })) return problem('replyProblem', 'There is already a reply from ' + name + '. Edit that one instead.');
     var reply = {
-      id: editing ? editing.id : newId('r'), name: name, attendance: kind === 'apologies' ? 'not-attending' : 'attending', dining: eat ? 'dining' : 'not-dining',
+      id: editing ? editing.id : newId('r'), title: $('rTitle').value, name: name, attendance: kind === 'apologies' ? 'not-attending' : 'attending', dining: eat ? 'dining' : 'not-dining',
       apologies: kind === 'apologies' ? $('rApology').value.trim() : '', memberMenu: eat ? readSelects($('replyMenu'), 'pick') : null,
       dietary: eat ? $('rDiet').value.trim() : '', paymentMethod: eat ? $('rPay').value : '', guests: eat ? guestList : []
     };
@@ -518,7 +445,7 @@
     try {
       var data = await call('getReplies', { meetingId: id });
       if (id !== meetingId) return;
-      replies = data.replies; people = diners().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      replies = data.replies; people = diners().sort(function (a, b) { return a.sort.localeCompare(b.sort); });
       plan = data.plan || workOut({ top: 9, longest: 12, spare: 0, sprigs: 2, side: 1, officers: {}, seats: {} }, people.length);
       // Anyone no longer dining gives up their place
       Object.keys(plan.seats).forEach(function (s) { if (!person(plan.seats[s])) delete plan.seats[s]; });
@@ -798,7 +725,7 @@
       site = await call('getSite', {});
       if (LIVE && site.version === 0) {
         // First ever visit: carry over the calendar already in events.js
-        site = await call('saveEvents', { version: 0, events: startingEvents() });
+        site = await call('saveEvents', { version: 0, events: service.startingEvents() });
       }
       started = true; $('loading').hidden = true; $('admin').hidden = false;
       $('dDate').value = todayKey(); docDay(); drawAll(); suggestTitle(); showTab('meetings');
