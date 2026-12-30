@@ -344,6 +344,13 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .prose-col.on-pine p{color:rgba(246,243,234,.85)}
 .officer-list.single{grid-template-columns:1fr;background:#fff;border:1px solid var(--line);border-radius:4px;padding:.4rem 1.6rem}
 .officer-list.single .officer-item:last-child{border-bottom:0}
+.prose-col.wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:0 1.25rem;margin-bottom:1rem}
+/* Three cards, then two wider ones, so five fill the space evenly */
+.officer-list.qualities{grid-template-columns:repeat(6,1fr);gap:1.25rem}
+.qualities .officer-item{grid-column:span 2;background:#fff;border:1px solid var(--line);border-radius:4px;padding:1.4rem 1.6rem}
+.qualities .officer-item:nth-child(n+4){grid-column:span 3}
+@media (max-width:900px){.qualities .officer-item:nth-child(n){grid-column:span 3}.qualities .officer-item:last-child{grid-column:1/-1}}
+@media (max-width:620px){.qualities .officer-item:nth-child(n){grid-column:1/-1}}
 .process-steps .step-when{font-family:var(--serif);font-weight:500;font-size:1.15rem;color:var(--pine);margin-bottom:.3rem}
 .guide-section.pine .final-back{margin-top:2.4rem}
 .ecgl-note{margin-bottom:1.4rem;max-width:780px}
@@ -419,19 +426,17 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
       <p class="eyebrow">Eligibility</p>
       <h2 id="eligible-h">What the Province looks for</h2>
     </div>
-    <div class="two-col">
-      <div class="prose-col">
-        <p>There's no secret formula. Every case is considered individually, against the qualities shown here.</p>
-        <p>Quality matters more than quantity. Consistent contribution and a positive Masonic attitude count for more than ticking every box.</p>
-      </div>
-      <dl class="officer-list single">
+    <div class="prose-col wide">
+      <p>There's no secret formula. Every case is considered individually, against the qualities shown here.</p>
+      <p>Quality matters more than quantity. Consistent contribution and a positive Masonic attitude count for more than ticking every box.</p>
+    </div>
+    <dl class="officer-list qualities">
       <div class="officer-item"><dt>Masonic experience</dt><dd>Usually 7 to 10 years as a subscribing member, often, though not always, after serving as Worshipful Master.</dd></div>
       <div class="officer-item"><dt>Lodge contribution</dt><dd>Not just regular attendance, but what you do when you're there: holding office and supporting candidates and ceremonies.</dd></div>
       <div class="officer-item"><dt>Ritual and support</dt><dd>Taking part in ceremonies, mentoring newer members, or helping at the Lodge of Instruction.</dd></div>
       <div class="officer-item"><dt>Provincial interest</dt><dd>Attending Provincial events, supporting other lodges and taking an interest in Masonry beyond your own lodge.</dd></div>
       <div class="officer-item"><dt>Masonic conduct</dt><dd>Consistently upholding Masonic values.</dd></div>
-      </dl>
-    </div>
+    </dl>
   </div>
 </section>
 
