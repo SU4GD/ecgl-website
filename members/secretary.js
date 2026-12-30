@@ -184,7 +184,8 @@
   });
   $('resetPreview').addEventListener('click', async function () {
     if (!(await ask('Reset the preview?', 'This puts the preview back to how it started. Nothing on the real site is affected.', 'Reset'))) return;
-    localStorage.removeItem(PREVIEW_KEY); dirty = false; location.reload();
+    try { localStorage.removeItem(PREVIEW_KEY); } catch (e) { /* nothing was stored */ }
+    dirty = false; location.reload();
   });
 
   /* ===== TABS ===== */
