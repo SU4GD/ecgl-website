@@ -24,7 +24,7 @@ const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
 const COURSES = ['starters', 'secondCourse', 'mains', 'desserts'];
 const CHOICES = { starters: 'starter', secondCourse: 'secondCourse', mains: 'main', desserts: 'dessert' };
 const TITLES = ['Bro', 'WB', 'VWB', 'RWB'];
-const MOST_GUESTS = 4;          // for a member replying online. The Secretary can add up to 10
+const MOST_GUESTS = 10;         // with one reply
 const MOST_REPLIES = 300;       // for one meeting, as a safety stop
 
 // Kept together so the tests can swap in pretend versions
@@ -94,7 +94,7 @@ function cleanReply(r) {
     memberMenu: dining ? cleanMenu(r.memberMenu) : null,
     dietary: dining ? text(r.dietary, 300) : '',
     paymentMethod: dining && ['bank-transfer', 'pay-on-day'].includes(r.paymentMethod) ? r.paymentMethod : '',
-    guests: dining ? list(r.guests).slice(0, 10).map((g) => {
+    guests: dining ? list(r.guests).slice(0, MOST_GUESTS).map((g) => {
       if (!text(g?.name)) throw new Problem(400, 'Every guest needs a name.');
       return { id: isId(g.id) ? g.id : newId('g'), name: text(g.name, 120), menu: cleanMenu(g.menu), dietary: text(g.dietary, 300) };
     }) : []

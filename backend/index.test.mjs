@@ -72,7 +72,7 @@ test('members can reply and change their own reply, and nothing else', async () 
   assert.equal((await send({ ...mine, memberMenu: { main: 'Beef' } })).status, 400);
   assert.equal((await send({ ...mine, guests: [{ name: 'A Guest', menu: {} }] })).status, 400);
   assert.equal((await send({ ...mine, paymentMethod: '' })).status, 400);
-  assert.equal((await send({ ...mine, guests: Array(5).fill(mine.guests[0]) })).status, 400);
+  assert.equal((await send({ ...mine, guests: Array(11).fill(mine.guests[0]) })).status, 400);
   assert.equal((await send(mine, '', 'ev_none')).status, 403);
   const { reply, key, status } = await send(mine); assert.equal(status, 200); assert.equal(reply.title, 'WB'); assert.ok(key.length > 30);
   // Nobody can read, change or repeat somebody else's reply

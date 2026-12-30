@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  var service = window.ECGL_SERVICE, MINE = 'ecglMyReplies', MOST_GUESTS = 4;
+  var service = window.ECGL_SERVICE, MINE = 'ecglMyReplies', MOST_GUESTS = 10;
   var COURSES = [
     { menu: 'starters', choice: 'starter', label: 'Starter' },
     { menu: 'secondCourse', choice: 'secondCourse', label: 'Second course', optional: true },
