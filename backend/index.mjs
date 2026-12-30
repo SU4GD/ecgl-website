@@ -258,6 +258,7 @@ async function deleteReply({ meetingId, id }) {
 
 /* ---------- Table plan for the festive board ---------- */
 const planKey = (meetingId) => ({ pk: `MEETING#${meetingId}`, sk: 'PLAN' });
+const isPerson = (who) => typeof who === 'string' && /^[a-z0-9_-]{3,60}(:[a-z0-9_-]{1,60})?$/i.test(who);
 const whole = (value, low, high) => Math.min(high, Math.max(low, Math.round(Number(value)) || low));
 
 // Holds references to replies, not names, so a corrected name shows on the plan straight away
@@ -266,10 +267,12 @@ async function savePlan({ meetingId, plan }) {
   const site = await getSite();
   if (!site.events.some((e) => e.id === meetingId && e.type === 'meeting')) throw new Problem(404, 'That meeting is no longer in the calendar.');
   const seats = Object.entries(plan?.seats || {}).slice(0, 700)
-    .filter(([seat, who]) => /^(T\d{1,2}|S\d{1,2}[LR]\d{1,2}|S\d{1,2}F)$/.test(seat) && /^[a-z0-9_-]{3,60}(:[a-z0-9_-]{1,60})?$/i.test(who));
+    .filter(([seat, who]) => /^(T\d{1,2}|S\d{1,2}[LR]\d{1,2}|S\d{1,2}F)$/.test(seat) && isPerson(who));
   const saved = {
     top: whole(plan?.top, 3, 25), longest: whole(plan?.longest, 1, 30), spare: whole(plan?.spare, 0, 50),
-    sprigs: whole(plan?.sprigs, 2, 10), side: whole(plan?.side, 1, 30), foot: plan?.foot === true, seats: Object.fromEntries(seats)
+    sprigs: whole(plan?.sprigs, 2, 10), side: whole(plan?.side, 1, 30),
+    officers: Object.fromEntries(['master', 'sw', 'jw'].map((role) => [role, isPerson(plan?.officers?.[role]) ? plan.officers[role] : ''])),
+    seats: Object.fromEntries(seats)
   };
   await db(new PutCommand({ TableName: TableName(), Item: { ...planKey(meetingId), plan: saved } }));
   return { plan: saved };

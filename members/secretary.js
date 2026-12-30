@@ -96,7 +96,7 @@
   var PREVIEW_KEY = 'ecglAdminPreview2';
   // Made-up people, so the preview has a full room to seat
   function sampleReplies(id) {
-    var names = ['Albert Albatross', 'Billy Birdie', 'Charlie Caddie', 'Derek Driver', 'Eddie Eagle', 'Freddie Fairway', 'Gordon Green', 'Harry Handicap', 'Ivan Iron', 'Jimmy Jigger', 'Kenny Knickers', 'Larry Links', 'Monty Mashie', 'Norman Niblick', 'Oscar Overlap', 'Percy Putter', 'Quentin Quarterswing', 'Ronnie Rough', 'Sidney Sandtrap', 'Terry Teepeg', 'Vernon Vardon-Grip', 'Wally Wedge'];
+    var names = ['Albert Albatross', 'Billy Birdie', 'Charlie Caddie', 'Derek Driver', 'Eddie Eagle', 'Freddie Fairway', 'Gordon Green', 'Harry Handicap', 'Ivan Iron', 'Jimmy Jigger', 'Kenny Knickers', 'Larry Links', 'Monty Mashie', 'Norman Niblick', 'Oscar Overlap', 'Percy Putter', 'Quentin Quarter', 'Ronnie Rough', 'Sidney Sandtrap', 'Terry Teepeg', 'Vernon Vardon-Grip', 'Wally Wedge'];
     var food = function (i) { return { starter: i % 3 ? 'Leek and potato soup' : 'Smoked salmon', secondCourse: '', main: i % 4 ? 'Roast beef' : 'Mushroom risotto', dessert: i % 2 ? 'Apple crumble' : 'Cheese and biscuits' }; };
     var needs = { 1: 'No nuts', 8: 'Vegetarian', 13: 'Gluten free' }, all = {};
     all[id] = names.map(function (name, i) {
@@ -455,28 +455,50 @@
   /* ===== 6. TABLE PLAN =====
    * Places are named T1, T2... along the top table, and S1L1, S1R1, S1F for
    * sprig 1: left place 1, right place 1, and the foot. plan.seats says who is in each.
+   *
+   * Lodge rules (John, 30 Dec 2026):
+   *   - The two OUTER sprigs always seat someone at the foot. Sprigs between them never do.
+   *   - Outer sprig on the Master's right: the Senior Warden. On his left: the Junior Warden.
+   * plan.officers says who the Master and Wardens are. They can't be moved off their places.
    */
   var PER_TABLE = 3;     // people down each side of one 6ft table
   var TABLE_FEET = 6;
   var plan = null, people = [], held = null; // held: the person picked up, waiting for a place
 
-  function capacity(p) { return p.top + p.sprigs * (p.side * 2 + (p.foot ? 1 : 0)); }
+  var OFFICERS = { master: 'Master', sw: 'Senior Warden', jw: 'Junior Warden' };
+
+  function capacity(p) { return p.top + p.sprigs * p.side * 2 + 2; } // the 2 are the Wardens
   // Always at least two sprigs. Adds another only when they would be longer than the limit.
   function workOut(p, diners) {
-    var need = Math.max(0, diners + p.spare - p.top), foot = p.foot ? 1 : 0;
+    var need = Math.max(0, diners + p.spare - p.top - 2);
     for (var n = 2; n <= 10; n++) {
-      var side = Math.max(1, Math.ceil((need / n - foot) / 2));
+      var side = Math.max(1, Math.ceil(need / (n * 2)));
       if (side <= p.longest || n === 10) return Object.assign({}, p, { sprigs: n, side: Math.min(side, 30) });
     }
+  }
+  // Sprig 1 is drawn on the left, which is the Master's right because he faces the room
+  function officerSeat(p, role) { return role === 'master' ? 'T' + middle(p) : role === 'sw' ? 'S1F' : 'S' + p.sprigs + 'F'; }
+  function roleAt(id) { return Object.keys(OFFICERS).find(function (r) { return officerSeat(plan, r) === id; }); }
+  // Puts the officers in their own places, and clears places that no longer exist. Gives back who was moved off.
+  function settle(p) {
+    var ids = places(p).map(function (x) { return x.id; }), before = Object.values(p.seats), kept = Object.keys(OFFICERS).map(function (r) { return officerSeat(p, r); });
+    Object.keys(p.seats).forEach(function (s) {
+      var isOfficer = Object.keys(OFFICERS).some(function (r) { return p.officers[r] === p.seats[s]; });
+      if (ids.indexOf(s) < 0 || kept.indexOf(s) >= 0 || isOfficer) delete p.seats[s];
+    });
+    Object.keys(OFFICERS).forEach(function (r) { if (p.officers[r]) p.seats[officerSeat(p, r)] = p.officers[r]; });
+    var after = Object.values(p.seats);
+    return before.filter(function (k) { return after.indexOf(k) < 0; });
   }
   function places(p) {
     var out = [], i, s;
     for (s = 1; s <= p.sprigs; s++) {
       for (i = 1; i <= p.side; i++) out.push({ id: 'S' + s + 'L' + i, label: 'Sprig ' + s + ', left ' + i });
-      if (p.foot) out.push({ id: 'S' + s + 'F', label: 'Sprig ' + s + ', foot' });
+      if (s === 1) out.push({ id: 'S1F', label: 'Sprig 1, foot: Senior Warden' });
+      if (s === p.sprigs) out.push({ id: 'S' + s + 'F', label: 'Sprig ' + s + ', foot: Junior Warden' });
       for (i = p.side; i >= 1; i--) out.push({ id: 'S' + s + 'R' + i, label: 'Sprig ' + s + ', right ' + i });
     }
-    for (i = 1; i <= p.top; i++) out.push({ id: 'T' + i, label: 'Top table ' + i + (i === middle(p) ? ', centre' : '') });
+    for (i = 1; i <= p.top; i++) out.push({ id: 'T' + i, label: 'Top table ' + i + (i === middle(p) ? ', centre: Master' : '') });
     return out;
   }
   function middle(p) { return Math.ceil(p.top / 2); }
@@ -492,9 +514,12 @@
       var data = await call('getReplies', { meetingId: id });
       if (id !== meetingId) return;
       replies = data.replies; people = diners().sort(function (a, b) { return a.name.localeCompare(b.name); });
-      plan = data.plan || workOut({ top: 9, longest: 12, spare: 0, foot: false, sprigs: 2, side: 1, seats: {} }, people.length);
+      plan = data.plan || workOut({ top: 9, longest: 12, spare: 0, sprigs: 2, side: 1, officers: {}, seats: {} }, people.length);
       // Anyone no longer dining gives up their place
       Object.keys(plan.seats).forEach(function (s) { if (!person(plan.seats[s])) delete plan.seats[s]; });
+      plan.officers = plan.officers || { master: plan.seats['T' + middle(plan)], sw: plan.seats.S1F, jw: plan.seats['S' + plan.sprigs + 'F'] };
+      Object.keys(OFFICERS).forEach(function (r) { if (!person(plan.officers[r])) plan.officers[r] = ''; });
+      settle(plan);
       $('planStatus').textContent = ''; $('planBody').hidden = false; dirty = false; drawPlan();
     } catch (err) { $('planStatus').textContent = err.message; }
   }
@@ -502,23 +527,22 @@
 
   // Changes the tables, and tells the Secretary if anybody lost their place
   function resize(next) {
-    var ids = places(next).map(function (x) { return x.id; }), lost = 0;
-    Object.keys(next.seats).forEach(function (s) { if (ids.indexOf(s) < 0) { delete next.seats[s]; lost++; } });
+    var lost = settle(next).length;
     plan = next; planChanged();
     if (lost) say(lost + (lost === 1 ? ' person needs' : ' people need') + ' a new place, because theirs was removed.');
   }
 
   function seatHtml(id, label, tag) {
-    var who = person(plan.seats[id]), on = who && held === who.key;
-    return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + '" data-seat="' + id + '"' + (who ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
+    var who = person(plan.seats[id]), fixed = roleAt(id), on = who && held === who.key;
+    return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + (fixed ? ' fixed' : '') + '" data-seat="' + id + '"' + (who && !fixed ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
       (tag ? '<small>' + tag + '</small>' : '') + (who ? esc(who.short || who.name) + (who.dietary ? ' <i title="' + esc(who.dietary) + '">*</i>' : '') : '<span class="free">' + (tag ? '' : id.replace(/^S\d+/, '')) + '</span>') + '</button>';
   }
   function drawPlan() {
     var focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.seat : '';
     var e = current(), n = people.length, room = capacity(plan), i, s, html = '';
-    $('pTop').value = plan.top; $('pLongest').value = plan.longest; $('pSpare').value = plan.spare; $('pFoot').checked = plan.foot; $('pSprigs').value = plan.sprigs; $('pSide').value = plan.side;
+    $('pTop').value = plan.top; $('pLongest').value = plan.longest; $('pSpare').value = plan.spare; $('pSprigs').value = plan.sprigs; $('pSide').value = plan.side;
     var need = tables(plan.side);
-    $('planSummary').innerHTML = '<b>' + plan.sprigs + ' sprigs, each with ' + plan.side + (plan.side === 1 ? ' place' : ' places') + ' a side.</b> Each sprig is ' + need + (need === 1 ? ' table' : ' tables') + ' long (' + need * TABLE_FEET + ' ft). ' +
+    $('planSummary').innerHTML = '<b>' + plan.sprigs + ' sprigs, each with ' + plan.side + (plan.side === 1 ? ' place' : ' places') + ' a side.</b> The two outer sprigs also seat a Warden at the foot. Each sprig is ' + need + (need === 1 ? ' table' : ' tables') + ' long (' + need * TABLE_FEET + ' ft). ' +
       'The top table is ' + tables(plan.top) + ' tables wide (' + tables(plan.top) * TABLE_FEET + ' ft). That is ' + (need * plan.sprigs + tables(plan.top)) + ' six-foot tables in all, with ' + room + ' places for ' + n + (n === 1 ? ' diner.' : ' diners.');
     var warn = '';
     if (room < n) warn = 'There are ' + (n - room) + ' more diners than places. Press “Work out the tables” to make room.';
@@ -531,11 +555,15 @@
     for (s = 1; s <= plan.sprigs; s++) {
       var left = '', right = '';
       for (i = 1; i <= plan.side; i++) { left += seatHtml('S' + s + 'L' + i, 'Sprig ' + s + ', left ' + i); right += seatHtml('S' + s + 'R' + i, 'Sprig ' + s + ', right ' + i); }
-      html += '<div class="sprig" role="group" aria-label="Sprig ' + s + '"><div class="side">' + left + '</div><div class="table-side"><b>Sprig ' + s + '</b></div><div class="side">' + right + '</div>' + (plan.foot ? '<div class="foot">' + seatHtml('S' + s + 'F', 'Sprig ' + s + ', foot', 'Foot') + '</div>' : '') + '</div>';
+      html += '<div class="sprig" role="group" aria-label="Sprig ' + s + '"><div class="side">' + left + '</div><div class="table-side"><b>Sprig ' + s + '</b></div><div class="side">' + right + '</div>' + (s === 1 || s === plan.sprigs ? '<div class="foot">' + seatHtml('S' + s + 'F', 'Foot of sprig ' + s + ', ' + OFFICERS[s === 1 ? 'sw' : 'jw'], OFFICERS[s === 1 ? 'sw' : 'jw']) + '</div>' : '') + '</div>';
     }
     $('room').innerHTML = html + '</div>';
     $('room').style.setProperty('--room', Math.max(plan.top * 88, plan.sprigs * 262) + 'px');
     $('planHeading').textContent = e.title + ', ' + longDate(e.date);
+
+    Object.keys(OFFICERS).forEach(function (r) {
+      $('o_' + r).innerHTML = '<option value="">Not chosen</option>' + people.map(function (x) { return '<option value="' + esc(x.key) + '"' + (plan.officers[r] === x.key ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+    });
 
     var waiting = people.filter(function (x) { return !seatOf(x.key); }), find = $('planFind').value.trim().toLowerCase();
     var shown = waiting.filter(function (x) { return x.name.toLowerCase().indexOf(find) >= 0; });
@@ -557,8 +585,10 @@
     if (focused) { var again = $('room').querySelector('[data-seat="' + focused + '"]'); if (again) again.focus({ preventScroll: true }); }
   }
 
+  function keepFor(role) { held = null; drawPlan(); say('That place is kept for the ' + OFFICERS[role] + '. Use the ' + OFFICERS[role] + ' box above the plan to say who that is.'); }
   // Puts someone in a place. If it is taken, the two swap.
   function seat(key, id) {
+    if (roleAt(id)) return keepFor(roleAt(id));
     var from = seatOf(key), other = plan.seats[id];
     if (from === id) { held = null; return drawPlan(); }
     if (from) delete plan.seats[from];
@@ -569,12 +599,20 @@
   $('room').addEventListener('click', function (e) {
     var b = e.target.closest('[data-seat]'); if (!b) return;
     if (held) return seat(held, b.dataset.seat);
+    if (roleAt(b.dataset.seat)) return keepFor(roleAt(b.dataset.seat));
     if (plan.seats[b.dataset.seat]) { held = plan.seats[b.dataset.seat]; drawPlan(); }
   });
   $('waiting').addEventListener('click', function (e) {
     var b = e.target.closest('[data-person]'); if (!b) return;
     held = held === b.dataset.person ? null : b.dataset.person; drawPlan();
     var again = Array.from($('waiting').querySelectorAll('[data-person]')).find(function (x) { return x.dataset.person === b.dataset.person; }); if (again) again.focus({ preventScroll: true });
+  });
+  Object.keys(OFFICERS).forEach(function (role) {
+    $('o_' + role).addEventListener('change', function () {
+      var key = this.value;
+      Object.keys(OFFICERS).forEach(function (r) { if (key && plan.officers[r] === key) plan.officers[r] = ''; }); // nobody holds two
+      plan.officers[role] = key; held = null; settle(plan); planChanged();
+    });
   });
   $('planFind').addEventListener('input', function () { drawPlan(); });
   $('letGo').addEventListener('click', function () { held = null; drawPlan(); });
@@ -597,29 +635,31 @@
 
   // Fills the empty places, sprigs first, keeping guests beside whoever invited them
   $('fillSeats').addEventListener('click', function () {
-    var order = places(plan).map(function (x) { return x.id; }), hosts = {};
-    // The Master's place is filled last, so it is not given to just anybody
-    order.push(order.splice(order.indexOf('T' + middle(plan)), 1)[0]);
+    // The Master's and Wardens' places are never given to anybody else
+    var order = places(plan).map(function (x) { return x.id; }).filter(function (id) { return !roleAt(id); }), hosts = {};
     people.forEach(function (x) { if (!seatOf(x.key)) (hosts[x.host] = hosts[x.host] || []).push(x); });
+    var nearest = function (id) { return id === 'S1F' ? order.indexOf('S1L' + plan.side) : id === officerSeat(plan, 'jw') ? order.indexOf('S' + plan.sprigs + 'L' + plan.side) : id === officerSeat(plan, 'master') ? order.indexOf('T' + (middle(plan) + 1)) : order.indexOf(id); };
     var empty = function (id) { return !plan.seats[id]; };
     Object.keys(hosts).sort(function (a, b) { return hosts[b].length - hosts[a].length; }).forEach(function (host) {
-      var group = hosts[host].sort(function (a, b) { return a.key.length - b.key.length; }), near = order.indexOf(seatOf(host)), start = -1, spots;
+      var group = hosts[host].sort(function (a, b) { return a.key.length - b.key.length; }), near = nearest(seatOf(host)), start = -1, spots;
       if (near < 0) start = order.findIndex(function (_, i) { var run = order.slice(i, i + group.length); return run.length === group.length && run.every(empty); });
       if (start >= 0) spots = order.slice(start);
       else spots = order.filter(empty).sort(function (a, b) { return near < 0 ? 0 : Math.abs(order.indexOf(a) - near) - Math.abs(order.indexOf(b) - near); });
       group.forEach(function (x, i) { if (spots[i]) plan.seats[spots[i]] = x.key; });
     });
     held = null; planChanged();
+    var left = people.filter(function (x) { return !seatOf(x.key); }).length;
+    if (left) say(left + (left === 1 ? ' person is' : ' people are') + ' still to seat. The empty places are kept for the Master and Wardens: say who they are in the boxes above the plan.');
   });
   $('emptySeats').addEventListener('click', async function () {
     if (!(await ask('Clear every place?', 'Everybody goes back on the “Still to seat” list. The tables stay as they are.', 'Clear places'))) return;
-    plan.seats = {}; held = null; planChanged();
+    plan.seats = {}; plan.officers = { master: '', sw: '', jw: '' }; held = null; planChanged();
   });
 
   function box(id, low, high) { return Math.min(high, Math.max(low, Math.round(Number($(id).value)) || low)); }
   $('planForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    resize(workOut(Object.assign({}, plan, { top: box('pTop', 3, 25), longest: box('pLongest', 1, 30), spare: box('pSpare', 0, 50), foot: $('pFoot').checked }), people.length));
+    resize(workOut(Object.assign({}, plan, { top: box('pTop', 3, 25), longest: box('pLongest', 1, 30), spare: box('pSpare', 0, 50) }), people.length));
   });
   // Adjusting by hand, without working it out again
   ['pSprigs', 'pSide'].forEach(function (id) {
