@@ -386,7 +386,7 @@ document.getElementById('year').textContent=new Date().getFullYear();
  * On the GitHub preview it checks the made-up ones below, which are not real security.
  */
 (function(){
-  var PREVIEW=!window.ECGL_ADMIN_API, SAMPLE_MEMBER=['ECGL','1212'], SAMPLE_ADMIN=['SECRETARY','10045'];
+  var PREVIEW=!window.ECGL_ADMIN_API, SAMPLE_MEMBER=['ECGL','1212'], SAMPLE_ADMIN=['ADMIN','admin'];
   function $(id){return document.getElementById(id);}
   var asked=new URLSearchParams(location.search), next=asked.get('next')||'index.html';
   if(!/^([a-z_]+\.html|documents\/[\w-]+\.pdf)$/.test(next)) next='index.html';
