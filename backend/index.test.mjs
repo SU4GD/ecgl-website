@@ -53,7 +53,7 @@ test('replies are private, and go when their meeting goes', async () => {
   const s = await call('saveEvents', { version: 1, events: [] }, t); assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).plan, null); assert.equal(s.version, 2); assert.ok(!live().includes('Private Person'));
   assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).replies.length, 0);
 });
-test('members can reply and change their own reply, and nothing else', async () => {
+test('members can reply, and open or change a reply with its code, and nothing else', async () => {
   const t = await signIn(), { version } = await call('getSite', {}, t);
   const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   const menu = { starters: [{ name: 'Soup' }], secondCourse: [{ name: 'Sorbet' }], mains: [{ name: 'Beef' }, { name: 'Fish' }], desserts: [] };
@@ -63,9 +63,9 @@ test('members can reply and change their own reply, and nothing else', async () 
   assert.equal(window.ECGL_EVENTS[0].booking.payment, 'Bank details');
   const pick = { starter: 'Soup', main: 'Beef' };
   const mine = { title: 'WB', name: 'Kenny Knickers', attendance: 'attending', dining: 'dining', memberMenu: pick, dietary: 'No nuts', paymentMethod: 'bank-transfer', guests: [{ name: 'A Guest', menu: { starter: 'Soup', main: 'Fish' } }] };
-  const send = (reply, key, id = 'ev_m', p = pass) => call('sendReply', { meetingId: id, reply, key }, p);
+  const send = (reply, code, id = 'ev_m', p = pass) => call('sendReply', { meetingId: id, reply, code }, p);
   // The pass opens the two member actions only, and is needed for both
-  assert.equal((await send(mine, '', 'ev_m', '')).status, 401); assert.equal((await send(mine, '', 'ev_m', t)).status, 401); assert.equal((await call('myReply', { meetingId: 'ev_m' })).status, 401);
+  assert.equal((await send(mine, '', 'ev_m', '')).status, 401); assert.equal((await send(mine, '', 'ev_m', t)).status, 401); for (const a of ['myReply', 'openReply']) assert.equal((await call(a, { meetingId: 'ev_m' })).status, 401);
   for (const a of ['getSite', 'getReplies', 'saveEvents', 'saveReply', 'deleteReply', 'clearReplies', 'savePlan', 'startUpload']) assert.equal((await call(a, { meetingId: 'ev_m' }, pass)).status, 401, a);
   // Checked against the menu
   assert.equal((await send({ ...mine, memberMenu: { starter: 'Soup', main: 'Lobster' } })).status, 400);
@@ -74,21 +74,30 @@ test('members can reply and change their own reply, and nothing else', async () 
   assert.equal((await send({ ...mine, paymentMethod: '' })).status, 400);
   assert.equal((await send({ ...mine, guests: Array(11).fill(mine.guests[0]) })).status, 400);
   assert.equal((await send(mine, '', 'ev_none')).status, 403);
-  const { reply, key, status } = await send(mine); assert.equal(status, 200); assert.equal(reply.title, 'WB'); assert.ok(key.length > 30);
+  const { reply, status } = await send(mine), { code } = reply; assert.equal(status, 200); assert.equal(reply.title, 'WB'); assert.match(code, /^[B-Z2-9]{3}-[B-Z2-9]{3}$/);
   // Nobody can read, change or repeat somebody else's reply
   assert.equal((await send({ ...mine, name: ' kenny  KNICKERS' })).status, 409);
   assert.equal((await send({ ...mine, id: reply.id }, 'wrong')).status, 404); assert.equal((await send({ ...mine, id: reply.id })).status, 404);
-  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, key: 'wrong' }, pass)).reply, null);
-  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, key }, pass)).reply.dietary, 'No nuts');
-  const seen = (await call('getReplies', { meetingId: 'ev_m' }, t)).replies; assert.equal(seen.length, 1); assert.ok(!('keyHash' in seen[0]));
+  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, code: 'wrong' }, pass)).reply, null);
+  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, code }, pass)).reply.dietary, 'No nuts');
+  // On another device: name and code, however they are typed. Ten wrong codes pause it, even for the right one
+  const open = (name, c) => call('openReply', { meetingId: 'ev_m', name, code: c }, pass);
+  for (const [n, c] of [['Kenny Knickers', code], ['wb kenny knickers', code.toLowerCase().replace('-', ' ')]]) assert.equal((await open(n, c)).reply.id, reply.id);
+  assert.equal((await open('Somebody Else', code)).status, 404); assert.equal((await open('Kenny Knickers', '')).status, 404);
+  for (let i = 0; i < 9; i++) assert.equal((await open('Kenny Knickers', 'BBB-BBB')).status, 404);
+  assert.equal((await open('Kenny Knickers', code)).status, 429);
+  const row = table.get(`MEETING#ev_m|REPLY#${reply.id}`); row.resetAt = 1;
+  assert.equal((await open('Kenny Knickers', 'BBB-BBB')).status, 404); assert.equal(row.fails, 1);
+  const again = await open('Kenny Knickers', code); assert.equal(again.status, 200); assert.ok(!('fails' in again.reply) && !('pk' in again.reply));
+  const seen = (await call('getReplies', { meetingId: 'ev_m' }, t)).replies; assert.equal(seen.length, 1); assert.equal(seen[0].code, code); assert.ok(!('fails' in seen[0]));
   assert.ok(!live().includes('Kenny'));
   // Still theirs after the Secretary edits it
   await call('saveReply', { meetingId: 'ev_m', reply: { ...seen[0], dietary: 'No nuts or seeds' } }, t);
-  const changed = await send({ ...mine, id: reply.id, attendance: 'not-attending', apologies: 'Away' }, key); assert.equal(changed.status, 200); assert.equal(changed.reply.id, reply.id); assert.equal(changed.reply.dietary, '');
+  const changed = await send({ ...mine, id: reply.id, attendance: 'not-attending', apologies: 'Away' }, code); assert.equal(changed.reply.code, code); assert.equal(changed.status, 200); assert.equal(changed.reply.id, reply.id); assert.equal(changed.reply.dietary, '');
   assert.equal((await call('getReplies', { meetingId: 'ev_m' }, t)).replies.length, 1);
-  // A reply the Secretary added by hand can't be claimed
+  // A reply the Secretary added by hand has a code too, and can't be claimed without it
   const added = await call('saveReply', { meetingId: 'ev_m', reply: { name: 'By Phone', attendance: 'attending' } }, t);
-  assert.equal((await send({ ...mine, id: added.reply.id, name: 'By Phone' }, '')).status, 404);
+  assert.equal((await send({ ...mine, id: added.reply.id, name: 'By Phone' }, '')).status, 404); assert.equal((await open('By Phone', added.reply.code)).status, 200);
   for (const booking of [{ ...ev.booking, open: false }, { ...ev.booking, closes: day(-2) }]) {
     site = await call('saveEvents', { version: site.version, events: [{ ...ev, booking }] }, t);
     assert.equal((await send({ ...mine, name: 'Late' })).status, 403);

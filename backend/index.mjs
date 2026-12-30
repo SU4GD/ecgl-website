@@ -17,8 +17,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const env = (name) => process.env[name] || '';
 const TOKEN_HOURS = 4;
-const MAX_FAILS = 10;           // wrong passwords allowed...
-const LOCK_SECONDS = 15 * 60;   // ...before sign-in pauses for 15 minutes
+const MAX_FAILS = 10;           // wrong passwords (or booking codes for one reply) allowed...
+const LOCK_SECONDS = 15 * 60;   // ...before a 15 minute pause
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
 const COURSES = ['starters', 'secondCourse', 'mains', 'desserts'];
@@ -124,7 +124,7 @@ function requireSignIn(event) {
 /*
  * The members' pass. It is written into members/live/site-data.js, which sits behind the
  * members' password, so anybody who can open the RSVP page already has it: no second sign-in.
- * All it allows is sending a reply, and changing a reply sent from the same device.
+ * All it allows is sending a reply, and opening or changing a reply with its booking code.
  */
 export const memberPass = () => `member.${crypto.createHmac('sha256', sha(`member|${env('SESSION_SECRET')}`)).update('member').digest('base64url')}`;
 function requireMember(event) {
@@ -256,12 +256,12 @@ async function readReplies(meetingId) {
   } while (ExclusiveStartKey);
   return replies;
 }
-const withoutKey = ({ keyHash, ...reply }) => reply;
+const tidyReply = ({ pk, sk, fails, resetAt, ...reply }) => reply;
 
 async function getReplies({ meetingId }) {
   const replies = await readReplies(meetingId);
   const saved = await db(new GetCommand({ TableName: TableName(), Key: planKey(meetingId) }));
-  return { replies: replies.map(withoutKey), plan: saved.Item?.plan || null };
+  return { replies: replies.map(tidyReply), plan: saved.Item?.plan || null };
 }
 async function findReply(meetingId, id) {
   return isId(id) ? (await db(new GetCommand({ TableName: TableName(), Key: replyKey(meetingId, id), ConsistentRead: true }))).Item : undefined;
@@ -272,16 +272,20 @@ async function saveReply({ meetingId, reply }) {
   const site = await getSite();
   if (!site.events.some((e) => e.id === meetingId && e.type === 'meeting')) throw new Problem(404, 'That meeting is no longer in the calendar.');
   const saved = { ...cleanReply(reply), updatedAt: new Date().toISOString() };
-  // Kept, so a member can still change their own reply after the Secretary has edited it
-  const keyHash = (await findReply(meetingId, saved.id))?.keyHash;
-  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved, ...(keyHash && { keyHash }) } }));
+  // The booking code never changes, so it still works after the Secretary has edited the reply
+  saved.code = (await findReply(meetingId, saved.id))?.code || newCode();
+  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved } }));
   return { reply: saved };
 }
 
 /* ---------- Replies sent by members ---------- */
 const londonToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
 const sameName = (a, b) => { const tidy = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return tidy(a) === tidy(b); };
-const keyFits = (item, key) => Boolean(item?.keyHash) && crypto.timingSafeEqual(Buffer.from(item.keyHash, 'hex'), sha(key ?? ''));
+// Booking codes look like K7M-4PX. No vowels, and nothing easily misread, such as 0 and O or 1 and L.
+const LETTERS = 'BCDFGHJKMNPQRSTVWXYZ23456789';
+const newCode = () => Array.from({ length: 6 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join('').replace(/^.../, '$&-');
+const plainCode = (code) => String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeFits = (item, code) => Boolean(item?.code) && crypto.timingSafeEqual(sha(plainCode(item.code)), sha(plainCode(code)));
 
 function checkMenu(menu, onOffer, who) {
   for (const course of COURSES) {
@@ -290,8 +294,8 @@ function checkMenu(menu, onOffer, who) {
   }
 }
 
-// "key" is a private code kept on the member's own device. Without it, a reply can't be read or changed.
-async function sendReply({ meetingId, reply, key }) {
+// Changing a reply needs its booking code. Without it, a reply can't be read or changed.
+async function sendReply({ meetingId, reply, code }) {
   needMeeting(meetingId);
   const event = (await getSite()).events.find((e) => e.id === meetingId), today = londonToday(), closes = event?.booking?.closes;
   if (event?.type !== 'meeting' || !event.booking?.open || event.date < today || (closes && closes < today)) throw new Problem(403, 'Replies for this meeting are closed. Please contact the Secretary.');
@@ -304,23 +308,43 @@ async function sendReply({ meetingId, reply, key }) {
   }
   const replies = await readReplies(meetingId);
   if (reply.id) {
-    if (!keyFits(replies.find((r) => r.id === reply.id), key)) throw new Problem(404, 'That reply can no longer be changed here. Please contact the Secretary.');
+    const old = replies.find((r) => r.id === reply.id);
+    if (!codeFits(old, code)) throw new Problem(404, 'That reply can no longer be changed here. Please contact the Secretary.');
+    saved.code = old.code;
   } else {
     saved.id = newId('r');
-    key = crypto.randomBytes(24).toString('base64url');
+    saved.code = newCode();
     if (replies.length >= MOST_REPLIES) throw new Problem(429, 'No more replies can be taken online. Please contact the Secretary.');
   }
-  if (replies.some((r) => r.id !== saved.id && sameName(r.name, saved.name))) throw new Problem(409, `There is already a reply from ${saved.name}. To change it, use the device it was sent from, or contact the Secretary.`);
-  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved, keyHash: sha(key).toString('hex') } }));
-  return { reply: saved, key };
+  if (replies.some((r) => r.id !== saved.id && sameName(r.name, saved.name))) throw new Problem(409, `There is already a reply from ${saved.name}. To change it, use its booking code, or contact the Secretary.`);
+  await db(new PutCommand({ TableName: TableName(), Item: { ...replyKey(meetingId, saved.id), ...saved } }));
+  return { reply: saved };
 }
 
-async function myReply({ meetingId, id, key }) {
+// For the device a reply was sent from, which remembers the reply's long reference as well as its code
+async function myReply({ meetingId, id, code }) {
   needMeeting(meetingId);
   const item = await findReply(meetingId, id);
-  if (!keyFits(item, key)) return { reply: null };
-  const { pk, sk, ...reply } = item;
-  return { reply: withoutKey(reply) };
+  return { reply: codeFits(item, code) ? tidyReply(item) : null };
+}
+
+// For any other device: the member types their name and booking code
+async function openReply({ meetingId, name, code }) {
+  needMeeting(meetingId);
+  const typed = text(name).replace(/^(bro|wb|vwb|rwb)[.\s]+/i, '');
+  const found = (await readReplies(meetingId)).filter((r) => sameName(r.name, typed) || sameName(r.name, name));
+  if (found.some((r) => r.fails >= MAX_FAILS && r.resetAt > now())) throw new Problem(429, 'Too many tries. Please wait 15 minutes, or contact the Secretary.');
+  const mine = found.find((r) => codeFits(r, code));
+  if (mine) return { reply: tidyReply(mine) };
+  for (const r of found) {
+    const carryOn = r.resetAt > now();
+    await db(new UpdateCommand({
+      TableName: TableName(), Key: replyKey(meetingId, r.id), ConditionExpression: 'attribute_exists(pk)',
+      UpdateExpression: carryOn ? 'SET resetAt = :r ADD fails :one' : 'SET resetAt = :r, fails = :one',
+      ExpressionAttributeValues: { ':r': now() + LOCK_SECONDS, ':one': 1 }
+    }));
+  }
+  throw new Problem(404, 'We can’t find a reply with that name and code. Please check both, or contact the Secretary.');
 }
 
 async function deleteReply({ meetingId, id }) {
@@ -361,7 +385,7 @@ async function clearReplies({ meetingId }) {
 
 /* ---------- Front door ---------- */
 const actions = { getSite, saveEvents, startUpload, finishUpload, deleteDocument, getReplies, saveReply, deleteReply, savePlan, clearReplies };
-const memberActions = { sendReply, myReply };
+const memberActions = { sendReply, myReply, openReply };
 
 function respond(statusCode, body) {
   return {

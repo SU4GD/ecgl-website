@@ -22,6 +22,13 @@ window.ECGL_SERVICE = (function () {
   }
   function sameName(a, b) { var tidy = function (s) { return String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }; return tidy(a) === tidy(b); }
 
+  // The same kind of booking code as the real service gives (backend/index.mjs)
+  function newCode() {
+    var letters = 'BCDFGHJKMNPQRSTVWXYZ23456789', bytes = crypto.getRandomValues(new Uint8Array(6));
+    return Array.from(bytes, function (b) { return letters[b % letters.length]; }).join('').replace(/^.../, '$&-');
+  }
+  function plainCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
   /* ===== LIVE ===== */
   // onSignedOut is called if the pass is refused
   async function liveCall(action, details, pass, onSignedOut) {
@@ -81,7 +88,8 @@ window.ECGL_SERVICE = (function () {
     var preview = window.ecglPreviewMemory = window.ecglPreviewMemory || previewStore();
     preview.plans = preview.plans || {};
     var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
-    var keep = function (reply) { preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== reply.id; }).concat(reply); };
+    list.forEach(function (r) { r.code = r.code || newCode(); });
+    var keep = function (reply) { reply.code = (list.find(function (r) { return r.id === reply.id; }) || {}).code || newCode(); preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== reply.id; }).concat(reply); };
     if (action === 'getSite') result = s;
     if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }
     if (action === 'finishUpload') {
@@ -93,9 +101,14 @@ window.ECGL_SERVICE = (function () {
     if (action === 'saveReply') { keep(d.reply); result = { reply: d.reply }; }
     if (action === 'sendReply') {
       if (!s.events.some(function (e) { return e.id === d.meetingId && takingReplies(e); })) throw new Error('Replies for this meeting are closed. Please contact the Secretary.');
-      if (list.some(function (r) { return r.id !== d.reply.id && sameName(r.name, d.reply.name); })) throw new Error('There is already a reply from ' + d.reply.name + '. To change it, use the device it was sent from, or contact the Secretary.');
+      if (list.some(function (r) { return r.id !== d.reply.id && sameName(r.name, d.reply.name); })) throw new Error('There is already a reply from ' + d.reply.name + '. To change it, use its booking code, or contact the Secretary.');
       var sent = Object.assign({}, d.reply, { id: d.reply.id || newId('r') });
-      keep(sent); result = { reply: sent, key: 'preview' };
+      keep(sent); result = { reply: sent };
+    }
+    if (action === 'openReply') {
+      var typed = d.name.replace(/^\s*(bro|wb|vwb|rwb)[.\s]+/i, '');
+      result = { reply: list.find(function (r) { return (sameName(r.name, typed) || sameName(r.name, d.name)) && plainCode(r.code) === plainCode(d.code); }) };
+      if (!result.reply) throw new Error('We can’t find a reply with that name and code. Please check both, or contact the Secretary.');
     }
     if (action === 'myReply') result = { reply: list.find(function (r) { return r.id === d.id; }) || null };
     if (action === 'deleteReply') preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.id; });

@@ -1,8 +1,9 @@
 /*
  * MEETING RSVP (used by dining.html)
  * The meeting, menu, cost and reply-by date all come from the Secretary's admin page.
- * After replying, this device remembers a private code for that reply, so the
- * member can come back and change it. Saving is done by service.js.
+ * Every reply has a booking code. This device remembers it, so the member can come back
+ * and change their reply. On another device they type their name and code instead.
+ * Saving is done by service.js.
  */
 (function () {
   'use strict';
@@ -14,7 +15,7 @@
     { menu: 'desserts', choice: 'dessert', label: 'Dessert' }
   ];
   var meetings = [], meeting = null;
-  var sent = [];          // replies already sent from this device for this meeting: { reply, key }
+  var sent = [];          // replies for this meeting that this device has sent, or opened with a code
   var editing = null;     // the one being changed
   var guestCount = 0;     // only ever goes up, so each guest's boxes keep their own names
 
@@ -32,7 +33,7 @@
   function remembered() { try { return JSON.parse(localStorage.getItem(MINE)) || {}; } catch (e) { return window.ecglMine || {}; } }
   function remember() {
     var all = remembered();
-    all[meeting.id] = sent.map(function (x) { return { id: x.reply.id, key: x.key }; });
+    all[meeting.id] = sent.map(function (x) { return { id: x.id, code: x.code }; });
     // Forget meetings that have gone
     Object.keys(all).forEach(function (id) { if (!all[id].length || !meetings.some(function (m) { return m.id === id; })) delete all[id]; });
     window.ecglMine = all;
@@ -42,7 +43,7 @@
   /* ===== The meeting ===== */
   async function openMeeting(id) {
     meeting = meetings.find(function (m) { return m.id === id; }) || null;
-    sent = []; editing = null; $('form').hidden = true; $('done').hidden = true; $('closed').hidden = false;
+    sent = []; editing = null; $('form').hidden = true; $('done').hidden = true; $('find').hidden = true; $('closed').hidden = false;
     if (!meeting) { $('closed').textContent = 'The next meeting will appear here once it is in the Lodge calendar.'; return; }
     var b = meeting.booking || {}, open = service.takingReplies(meeting);
     $('picker').value = id; $('title').textContent = meeting.title;
@@ -52,15 +53,15 @@
     var saved = remembered()[id] || [], failed = '';
     for (var i = 0; i < saved.length; i++) {
       try {
-        var found = await call('myReply', { meetingId: id, id: saved[i].id, key: saved[i].key });
-        if (found.reply) sent.push({ reply: found.reply, key: saved[i].key });
+        var found = await call('myReply', { meetingId: id, id: saved[i].id, code: saved[i].code });
+        if (found.reply) sent.push(found.reply);
       } catch (err) { failed = err.message; }
     }
     if (!meeting || meeting.id !== id) return; // another meeting was chosen meanwhile
     if (failed) { $('closed').textContent = failed; return; }
     $('closed').hidden = open;
     $('closed').innerHTML = b.open ? 'Replies for this meeting have closed. Please contact the Secretary at <a class="inline" href="mailto:secretary@essexcgl.org.uk">secretary@essexcgl.org.uk</a>.' : 'This meeting isn’t open for replies yet. The Secretary will let you know when it is.';
-    if (sent.length) showSent(); else if (open) showForm(null);
+    if (sent.length) showSent(); else if (open) showForm(null); else $('find').hidden = !b.open; // closed: a reply can still be looked at
   }
 
   /* ===== The form ===== */
@@ -109,15 +110,14 @@
     document.querySelectorAll('[aria-invalid]').forEach(function (x) { x.removeAttribute('aria-invalid'); });
     if (where) { where.setAttribute('aria-invalid', 'true'); where.focus({ preventScroll: true }); where.scrollIntoView({ block: 'center' }); }
   }
-  function showForm(item) {
-    var r = item ? item.reply : null;
-    editing = item; problem('');
+  function showForm(r) {
+    editing = r; problem('');
     $('formTitle').textContent = r ? 'Change your reply' : 'Your reply'; $('send').textContent = r ? 'Save my changes' : 'Send my reply'; $('cancel').hidden = !sent.length;
     $('nameTitle').value = r ? r.title || '' : ''; $('name').value = r ? r.name : ''; $('apologies').value = r ? r.apologies : ''; $('dietary').value = r ? r.dietary : '';
     setPick('attendance', r ? r.attendance : ''); setPick('dining', r && r.attendance === 'attending' ? r.dining : ''); setPick('payment', r ? r.paymentMethod : '');
     $('myMenu').innerHTML = menuHtml('me', r && r.memberMenu);
     $('guests').textContent = ''; (r ? r.guests : []).forEach(addGuest); countGuests(); sections();
-    $('done').hidden = true; $('form').hidden = false;
+    $('done').hidden = true; $('form').hidden = false; $('find').hidden = Boolean(sent.length);
   }
 
   // Gives back the first thing missing as [message, box to go to], or nothing if all is well
@@ -147,7 +147,7 @@
   function readForm() {
     var coming = picked('attendance') === 'attending', eat = coming && picked('dining') === 'dining';
     return {
-      id: editing ? editing.reply.id : '', title: $('nameTitle').value, name: $('name').value.trim(),
+      id: editing ? editing.id : '', title: $('nameTitle').value, name: $('name').value.trim(),
       attendance: coming ? 'attending' : 'not-attending', dining: eat ? 'dining' : 'not-dining', apologies: coming ? '' : $('apologies').value.trim(),
       memberMenu: eat ? readMenu('me') : null, dietary: eat ? $('dietary').value.trim() : '', paymentMethod: eat && meeting.booking.cost ? picked('payment') : '',
       guests: !eat ? [] : guestBoxes().map(function (b) {
@@ -163,23 +163,23 @@
     var words = r.name.toUpperCase().normalize('NFD').replace(/[^A-Z\s-]/g, '').trim().split(/\s+/);
     return words[words.length - 1].slice(0, 12) + '-' + new Date(meeting.date + 'T12:00:00').toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3).toUpperCase() + meeting.date.slice(2, 4);
   }
-  function sentHtml(item, i) {
-    var r = item.reply, b = meeting.booking || {}, open = service.takingReplies(meeting), coming = r.attendance === 'attending', eat = r.dining === 'dining', n = 1 + r.guests.length;
+  function sentHtml(r, i) {
+    var b = meeting.booking || {}, open = service.takingReplies(meeting), coming = r.attendance === 'attending', eat = r.dining === 'dining', n = 1 + r.guests.length;
     var rows = [['Name', (r.title ? r.title + ' ' : '') + r.name], ['Meeting', coming ? 'Attending' : 'Apologies sent'], ['Message', r.apologies], ['Festive Board', !coming ? '' : eat ? 'Dining' : 'Not dining']];
     if (eat) {
       rows.push(['Your meal', menuWords(r.memberMenu)], ['Dietary needs', r.dietary]);
       r.guests.forEach(function (g) { rows.push(['Guest', g.name + '\n' + menuWords(g.menu) + (g.dietary ? '\nDietary needs: ' + g.dietary : '')]); });
       if (b.cost) rows.push(['To pay', pounds(b.cost * n) + ' for ' + n + (n === 1 ? ' person' : ' people') + (r.paymentMethod === 'pay-on-day' ? ', on the day' : r.paymentMethod ? ', by bank transfer' : '')]);
     }
-    return '<div class="box sent"><h2>' + (coming ? 'You’re on the list' : 'Your apologies have been sent') + '</h2><dl class="facts">' + facts(rows) + '</dl>' +
+    return '<div class="box sent"><h2>' + (coming ? 'You’re on the list' : 'Your apologies have been sent') + '</h2><dl class="facts">' + facts(rows) + '</dl>' + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') +
       (eat && b.cost && r.paymentMethod === 'bank-transfer' ? '<div class="bank"><h3>Bank transfer</h3><p>' + (b.payment ? esc(b.payment) + '\nReference: ' + esc(reference(r)) : 'The Secretary will send you the bank details.') + '</p></div>' : '') +
       (open ? '<div class="row" style="margin-top:1.2rem"><button type="button" class="action plain" data-change="' + i + '">Change this reply</button></div>' : '') + '</div>';
   }
   function showSent() {
     var open = service.takingReplies(meeting);
-    $('done').innerHTML = sent.map(sentHtml).join('') + (open ? '<p class="hint" style="margin-top:1.2rem">You can change your reply from this device' + (meeting.booking.closes ? ' until ' + longDate(meeting.booking.closes) : '') + '. You won’t be sent an email, so make a note of anything you need.</p>' +
+    $('done').innerHTML = sent.map(sentHtml).join('') + (open ? '<p class="hint" style="margin-top:1.2rem">Please make a note of your booking code, as you won’t be sent an email. With it you can change your reply on any device' + (meeting.booking.closes ? ' until ' + longDate(meeting.booking.closes) : '') + '.</p>' +
       '<button type="button" class="link" id="another">Reply for another member</button>' : '');
-    $('form').hidden = true; $('done').hidden = false;
+    $('form').hidden = true; $('find').hidden = true; $('done').hidden = false;
   }
   $('done').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -202,12 +202,25 @@
     var button = $('send'), words = button.textContent;
     button.disabled = true; button.textContent = 'Sending…';
     try {
-      var data = await call('sendReply', { meetingId: meeting.id, reply: readForm(), key: editing ? editing.key : '' });
-      var item = { reply: data.reply, key: data.key };
-      if (editing) sent[sent.indexOf(editing)] = item; else sent.push(item);
+      var data = await call('sendReply', { meetingId: meeting.id, reply: readForm(), code: editing ? editing.code : '' });
+      if (editing) sent[sent.indexOf(editing)] = data.reply; else sent.push(data.reply);
       remember(); showSent(); $('done').focus({ preventScroll: true }); $('done').scrollIntoView({ block: 'start' });
     } catch (err) { problem(err.message); $('problem').scrollIntoView({ block: 'center' }); }
     button.disabled = false; button.textContent = words;
+  });
+
+  /* ===== Opening a reply with its booking code ===== */
+  $('find').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var button = $('findButton'), box = $('findProblem'), id = meeting.id;
+    var say = function (message) { box.textContent = message; box.hidden = !message; };
+    if (!$('findName').value.trim() || !$('findCode').value.trim()) return say('Please enter your name and your booking code.');
+    say(''); button.disabled = true;
+    try {
+      var data = await call('openReply', { meetingId: id, name: $('findName').value.trim(), code: $('findCode').value.trim() });
+      if (meeting.id === id) { sent = [data.reply]; this.reset(); $('findMore').open = false; remember(); showSent(); $('done').focus({ preventScroll: true }); $('done').scrollIntoView({ block: 'start' }); }
+    } catch (err) { say(err.message); }
+    button.disabled = false;
   });
 
   /* ===== Start ===== */

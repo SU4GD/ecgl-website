@@ -8,7 +8,7 @@ export function install({ uploadBase = 'https://upload.example/' } = {}) {
     switch (c.constructor.name) {
       case 'GetCommand': return { Item: structuredClone(table.get(key(i.Key))) };
       case 'DeleteCommand': table.delete(key(i.Key)); return {};
-      case 'UpdateCommand': { const r = table.get(key(i.Key)); r.fails += 1; r.resetAt = i.ExpressionAttributeValues[':r']; return {}; }
+      case 'UpdateCommand': { const r = table.get(key(i.Key)); r.fails = /fails = :one/.test(i.UpdateExpression) ? 1 : (r.fails || 0) + 1; r.resetAt = i.ExpressionAttributeValues[':r']; return {}; }
       case 'QueryCommand': return { Items: [...table.values()].filter((x) => x.pk === i.ExpressionAttributeValues[':pk'] && x.sk.startsWith(i.ExpressionAttributeValues[':sk'])).map((x) => structuredClone(x)) };
       case 'PutCommand': {
         const old = table.get(key(i.Item));

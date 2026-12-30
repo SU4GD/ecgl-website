@@ -283,7 +283,7 @@
       var coming = r.attendance === 'attending', eat = r.dining === 'dining';
       var detail = !coming ? (r.apologies ? '“' + esc(r.apologies) + '”' : 'No message') : !eat ? 'Meeting only' :
         esc(menuWords(r.memberMenu)) + (r.guests || []).map(function (g) { return '<br><b>Guest: ' + esc(g.name) + '</b> ' + esc(menuWords(g.menu)); }).join('');
-      return '<tr><th scope="row">' + esc(named(r)) + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
+      return '<tr><th scope="row">' + esc(named(r)) + (r.code ? '<small class="no-print">Code ' + esc(r.code) + '</small>' : '') + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
         '</td><td class="act"><button type="button" class="link" data-edit="' + esc(r.id) + '" aria-label="Edit ' + esc(r.name) + '">Edit</button> <button type="button" class="link danger" data-delete="' + esc(r.id) + '" aria-label="Delete ' + esc(r.name) + '">Delete</button></td></tr>';
     }).join('') : '<tr><td colspan="5" class="hint">No replies yet. Use “Add a reply” for anyone who tells you by phone or email.</td></tr>';
     $('clearReplies').hidden = !(replies.length && e.date < todayKey());

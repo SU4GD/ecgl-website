@@ -34,7 +34,8 @@ One function serves both pages: `members/secretary.html` (admin) and `members/di
 
 ## How members' replies are protected
 - No second sign-in. Each save on the admin page writes a "members' pass" into `members/live/site-data.js`, which sits behind the members' password. The RSVP page shows that pass when it sends a reply.
-- The pass only allows sending a reply, and changing a reply sent from the same device. It can't read the list or anybody else's reply.
+- The pass only allows sending a reply, and opening or changing a reply with its booking code. It can't read the list.
+- Every reply has a booking code, such as `K7M-4PX`. The device it was sent from remembers it. On any other device the member types their name and code. The Secretary can see each code on the RSVPs tab. Ten wrong codes for one reply pause it for 15 minutes.
 - To cancel the pass (for example, if it has been shared outside the Lodge), change `SESSION_SECRET`, then sign in to the admin page and save any meeting.
 - Bank transfer details are typed on the admin page and also go in `site-data.js`. Never put them in this repository.
 

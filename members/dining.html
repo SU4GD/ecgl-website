@@ -483,6 +483,10 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .inline{color:var(--fairway);text-decoration:underline;text-underline-offset:3px}
 .send{margin-top:1.4rem}
 .send .action{min-height:52px;padding-inline:1.8rem}
+.code{margin-top:1.1rem;color:var(--pine)}
+.code b{font-weight:500;font-size:1.3rem;letter-spacing:.08em;white-space:nowrap}
+#find summary{color:var(--fairway);cursor:pointer;min-height:28px}
+#find .grid{margin-top:1.2rem}
 .sent+.sent{margin-top:1.2rem}
 @media (max-width:700px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:.7rem}.box{padding:1.2rem}}
 </style>
@@ -530,6 +534,17 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
         <dl class="facts" id="facts"></dl>
         <p id="closed" class="hint" style="margin-top:1rem">Loading…</p>
       </div>
+
+      <form id="find" class="box" novalidate hidden>
+        <details id="findMore"><summary>Already replied? Open your reply with your booking code</summary>
+          <div class="grid two">
+            <label>Full name<input type="text" id="findName" maxlength="120" autocomplete="name"></label>
+            <label>Booking code<input type="text" id="findCode" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="For example K7M-4PX"></label>
+          </div>
+          <div class="problem" id="findProblem" role="alert" hidden></div>
+          <button type="submit" class="action" id="findButton">Open my reply</button>
+        </details>
+      </form>
 
       <div id="done" tabindex="-1" hidden></div>
 
