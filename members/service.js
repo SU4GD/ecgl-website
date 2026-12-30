@@ -85,8 +85,9 @@ window.ECGL_SERVICE = (function () {
     };
   }
   async function previewCall(action, d) {
-    // Kept on the window as well, for browsers that block storage
-    var preview = window.ecglPreviewMemory = window.ecglPreviewMemory || previewStore();
+    // Read afresh every time, so the RSVP and admin pages can be open side by side.
+    // Browsers that block storage keep it on the window instead
+    var preview = window.ecglPreviewMemory || previewStore();
     preview.plans = preview.plans || {};
     var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
     list.forEach(function (r) { r.code = r.code || newCode(); r.title = (r.title || '').replace(/WB(ro)?$/, 'W Bro'); }); // replies tried out before the titles changed say WB or WBro
@@ -115,7 +116,7 @@ window.ECGL_SERVICE = (function () {
     if (action === 'deleteReply') preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.id; });
     if (action === 'clearReplies') { preview.replies[d.meetingId] = []; delete preview.plans[d.meetingId]; }
     Object.keys(preview.replies).forEach(function (id) { if (!s.events.some(function (e) { return e.id === id; })) { delete preview.replies[id]; delete preview.plans[id]; } });
-    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(preview)); } catch (e) { /* storage blocked: the preview still works until the page is closed */ }
+    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(preview)); window.ecglPreviewMemory = null; } catch (e) { window.ecglPreviewMemory = preview; /* works until the page is closed */ }
     return JSON.parse(JSON.stringify(result));
   }
   function resetPreview() {
