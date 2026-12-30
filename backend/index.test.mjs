@@ -53,14 +53,56 @@ test('replies are private, and go when their meeting goes', async () => {
   const s = await call('saveEvents', { version: 1, events: [] }, t); assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).plan, null); assert.equal(s.version, 2); assert.ok(!live().includes('Private Person'));
   assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).replies.length, 0);
 });
+test('members can reply and change their own reply, and nothing else', async () => {
+  const t = await signIn(), { version } = await call('getSite', {}, t);
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const menu = { starters: [{ name: 'Soup' }], secondCourse: [{ name: 'Sorbet' }], mains: [{ name: 'Beef' }, { name: 'Fish' }], desserts: [] };
+  const ev = { ...meeting, id: 'ev_m', date: day(20), booking: { open: true, closes: day(10), cost: 35, payment: 'Bank details', menu } };
+  let site = await call('saveEvents', { version, events: [ev] }, t);
+  const window = {}; new Function('window', live())(window); const pass = window.ECGL_MEMBER_PASS;
+  assert.equal(window.ECGL_EVENTS[0].booking.payment, 'Bank details');
+  const pick = { starter: 'Soup', main: 'Beef' };
+  const mine = { title: 'WB', name: 'Kenny Knickers', attendance: 'attending', dining: 'dining', memberMenu: pick, dietary: 'No nuts', paymentMethod: 'bank-transfer', guests: [{ name: 'A Guest', menu: { starter: 'Soup', main: 'Fish' } }] };
+  const send = (reply, key, id = 'ev_m', p = pass) => call('sendReply', { meetingId: id, reply, key }, p);
+  // The pass opens the two member actions only, and is needed for both
+  assert.equal((await send(mine, '', 'ev_m', '')).status, 401); assert.equal((await send(mine, '', 'ev_m', t)).status, 401); assert.equal((await call('myReply', { meetingId: 'ev_m' })).status, 401);
+  for (const a of ['getSite', 'getReplies', 'saveEvents', 'saveReply', 'deleteReply', 'clearReplies', 'savePlan', 'startUpload']) assert.equal((await call(a, { meetingId: 'ev_m' }, pass)).status, 401, a);
+  // Checked against the menu
+  assert.equal((await send({ ...mine, memberMenu: { starter: 'Soup', main: 'Lobster' } })).status, 400);
+  assert.equal((await send({ ...mine, memberMenu: { main: 'Beef' } })).status, 400);
+  assert.equal((await send({ ...mine, guests: [{ name: 'A Guest', menu: {} }] })).status, 400);
+  assert.equal((await send({ ...mine, paymentMethod: '' })).status, 400);
+  assert.equal((await send({ ...mine, guests: Array(5).fill(mine.guests[0]) })).status, 400);
+  assert.equal((await send(mine, '', 'ev_none')).status, 403);
+  const { reply, key, status } = await send(mine); assert.equal(status, 200); assert.equal(reply.title, 'WB'); assert.ok(key.length > 30);
+  // Nobody can read, change or repeat somebody else's reply
+  assert.equal((await send({ ...mine, name: ' kenny  KNICKERS' })).status, 409);
+  assert.equal((await send({ ...mine, id: reply.id }, 'wrong')).status, 404); assert.equal((await send({ ...mine, id: reply.id })).status, 404);
+  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, key: 'wrong' }, pass)).reply, null);
+  assert.equal((await call('myReply', { meetingId: 'ev_m', id: reply.id, key }, pass)).reply.dietary, 'No nuts');
+  const seen = (await call('getReplies', { meetingId: 'ev_m' }, t)).replies; assert.equal(seen.length, 1); assert.ok(!('keyHash' in seen[0]));
+  assert.ok(!live().includes('Kenny'));
+  // Still theirs after the Secretary edits it
+  await call('saveReply', { meetingId: 'ev_m', reply: { ...seen[0], dietary: 'No nuts or seeds' } }, t);
+  const changed = await send({ ...mine, id: reply.id, attendance: 'not-attending', apologies: 'Away' }, key); assert.equal(changed.status, 200); assert.equal(changed.reply.id, reply.id); assert.equal(changed.reply.dietary, '');
+  assert.equal((await call('getReplies', { meetingId: 'ev_m' }, t)).replies.length, 1);
+  // A reply the Secretary added by hand can't be claimed
+  const added = await call('saveReply', { meetingId: 'ev_m', reply: { name: 'By Phone', attendance: 'attending' } }, t);
+  assert.equal((await send({ ...mine, id: added.reply.id, name: 'By Phone' }, '')).status, 404);
+  for (const booking of [{ ...ev.booking, open: false }, { ...ev.booking, closes: day(-2) }]) {
+    site = await call('saveEvents', { version: site.version, events: [{ ...ev, booking }] }, t);
+    assert.equal((await send({ ...mine, name: 'Late' })).status, 403);
+  }
+  await call('saveEvents', { version: site.version, events: [] }, t);
+});
 test('PDFs are checked, listed and deleted', async () => {
-  const t = await signIn(), document = { title: 'Summons', kind: 'Summons', date: '2027-03-20' };
+  const t = await signIn(), { version: v } = await call('getSite', {}, t), document = { title: 'Summons', kind: 'Summons', date: '2027-03-20' };
   const { id } = await call('startUpload', {}, t); const Key = `members/documents/${id}.pdf`;
-  assert.equal((await call('finishUpload', { version: 2, document: { ...document, id } }, t)).status, 400);
+  assert.equal((await call('finishUpload', { version: v, document: { ...document, id } }, t)).status, 400);
   files.set(Key, { body: Buffer.from('<html>'), type: 'application/pdf' });
-  assert.equal((await call('finishUpload', { version: 2, document: { ...document, id } }, t)).status, 400); assert.ok(!files.has(Key));
+  assert.equal((await call('finishUpload', { version: v, document: { ...document, id } }, t)).status, 400); assert.ok(!files.has(Key));
   files.set(Key, { body: Buffer.from('%PDF-1.7 x'), type: 'application/pdf' });
-  const s = await call('finishUpload', { version: 2, document: { ...document, id } }, t); assert.equal(s.documents[0].file, `documents/${id}.pdf`); assert.ok(live().includes(id));
+  const s = await call('finishUpload', { version: v, document: { ...document, id } }, t); assert.equal(s.documents[0].file, `documents/${id}.pdf`); assert.ok(live().includes(id));
   await call('deleteDocument', { version: s.version, id }, t); assert.ok(!files.has(Key)); assert.ok(!live().includes(id));
 });
 test('the real upload link has no empty-file checksum in it', async () => {
