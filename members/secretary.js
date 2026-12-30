@@ -459,7 +459,8 @@
    * Lodge rules (John, 30 Dec 2026):
    *   - The two OUTER sprigs always seat someone at the foot. Sprigs between them never do.
    *   - Outer sprig on the Master's right: the Senior Warden. On his left: the Junior Warden.
-   * plan.officers says who the Master and Wardens are. They can't be moved off their places.
+   * plan.officers says who the Master and Wardens are. Whoever sits in those
+   * places holds the office, however they were put there: by click, by drag or by the boxes.
    */
   var PER_TABLE = 3;     // people down each side of one 6ft table
   var TABLE_FEET = 6;
@@ -534,7 +535,7 @@
 
   function seatHtml(id, label, tag) {
     var who = person(plan.seats[id]), fixed = roleAt(id), on = who && held === who.key;
-    return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + (fixed ? ' fixed' : '') + '" data-seat="' + id + '"' + (who && !fixed ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
+    return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + (fixed ? ' fixed' : '') + '" data-seat="' + id + '"' + (who ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
       (tag ? '<small>' + tag + '</small>' : '') + (who ? esc(who.short || who.name) + (who.dietary ? ' <i title="' + esc(who.dietary) + '">*</i>' : '') : '<span class="free">' + (tag ? '' : id.replace(/^S\d+/, '')) + '</span>') + '</button>';
   }
   function drawPlan() {
@@ -585,21 +586,19 @@
     if (focused) { var again = $('room').querySelector('[data-seat="' + focused + '"]'); if (again) again.focus({ preventScroll: true }); }
   }
 
-  function keepFor(role) { held = null; drawPlan(); say('That place is kept for the ' + OFFICERS[role] + '. Use the ' + OFFICERS[role] + ' box above the plan to say who that is.'); }
+  function readOfficers() { Object.keys(OFFICERS).forEach(function (r) { plan.officers[r] = plan.seats[officerSeat(plan, r)] || ''; }); }
   // Puts someone in a place. If it is taken, the two swap.
   function seat(key, id) {
-    if (roleAt(id)) return keepFor(roleAt(id));
     var from = seatOf(key), other = plan.seats[id];
     if (from === id) { held = null; return drawPlan(); }
     if (from) delete plan.seats[from];
     if (other && from) plan.seats[from] = other;
-    plan.seats[id] = key; held = null; planChanged();
+    plan.seats[id] = key; held = null; readOfficers(); planChanged();
     if (other && !from) say(person(other).name + ' is back on the “Still to seat” list.');
   }
   $('room').addEventListener('click', function (e) {
     var b = e.target.closest('[data-seat]'); if (!b) return;
     if (held) return seat(held, b.dataset.seat);
-    if (roleAt(b.dataset.seat)) return keepFor(roleAt(b.dataset.seat));
     if (plan.seats[b.dataset.seat]) { held = plan.seats[b.dataset.seat]; drawPlan(); }
   });
   $('waiting').addEventListener('click', function (e) {
@@ -616,7 +615,7 @@
   });
   $('planFind').addEventListener('input', function () { drawPlan(); });
   $('letGo').addEventListener('click', function () { held = null; drawPlan(); });
-  $('unseat').addEventListener('click', function () { delete plan.seats[seatOf(held)]; held = null; planChanged(); });
+  $('unseat').addEventListener('click', function () { delete plan.seats[seatOf(held)]; held = null; readOfficers(); planChanged(); });
 
   // Dragging with a mouse. Clicking does the same job, and is what phones use.
   var dragged = null;
@@ -629,13 +628,13 @@
     var b = e.target.closest('[data-seat]'), key = dragged; if (!key) return;
     e.preventDefault(); dragged = null;
     if (b) return seat(key, b.dataset.seat);
-    if (e.target.closest('#waitingBox') && seatOf(key)) { delete plan.seats[seatOf(key)]; held = null; planChanged(); }
+    if (e.target.closest('#waitingBox') && seatOf(key)) { delete plan.seats[seatOf(key)]; held = null; readOfficers(); planChanged(); }
   });
   $('planBody').addEventListener('dragend', function () { dragged = null; });
 
   // Fills the empty places, sprigs first, keeping guests beside whoever invited them
   $('fillSeats').addEventListener('click', function () {
-    // The Master's and Wardens' places are never given to anybody else
+    // The Master's and Wardens' places are left for the Secretary to fill
     var order = places(plan).map(function (x) { return x.id; }).filter(function (id) { return !roleAt(id); }), hosts = {};
     people.forEach(function (x) { if (!seatOf(x.key)) (hosts[x.host] = hosts[x.host] || []).push(x); });
     var nearest = function (id) { return id === 'S1F' ? order.indexOf('S1L' + plan.side) : id === officerSeat(plan, 'jw') ? order.indexOf('S' + plan.sprigs + 'L' + plan.side) : id === officerSeat(plan, 'master') ? order.indexOf('T' + (middle(plan) + 1)) : order.indexOf(id); };
@@ -649,7 +648,7 @@
     });
     held = null; planChanged();
     var left = people.filter(function (x) { return !seatOf(x.key); }).length;
-    if (left) say(left + (left === 1 ? ' person is' : ' people are') + ' still to seat. The empty places are kept for the Master and Wardens: say who they are in the boxes above the plan.');
+    if (left) say(left + (left === 1 ? ' person is' : ' people are') + ' still to seat. The empty places are for the Master and Wardens: choose who sits there.');
   });
   $('emptySeats').addEventListener('click', async function () {
     if (!(await ask('Clear every place?', 'Everybody goes back on the “Still to seat” list. The tables stay as they are.', 'Clear places'))) return;
