@@ -24,7 +24,7 @@ const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
 const COURSES = ['starters', 'secondCourse', 'mains', 'desserts'];
 const CHOICES = { starters: 'starter', secondCourse: 'secondCourse', mains: 'main', desserts: 'dessert' };
-const TITLES = ['Bro', 'WB', 'VWB', 'RWB'];
+const TITLES = ['Bro', 'WBro', 'VWBro', 'RWBro', 'MWBro']; // the same list is in members/service.js
 const MOST_GUESTS = 10;         // with one reply
 const MOST_REPLIES = 300;       // for one meeting, as a safety stop
 
@@ -97,7 +97,7 @@ function cleanReply(r) {
     paymentMethod: dining && ['bank-transfer', 'pay-on-day'].includes(r.paymentMethod) ? r.paymentMethod : '',
     guests: dining ? list(r.guests).slice(0, MOST_GUESTS).map((g) => {
       if (!text(g?.name)) throw new Problem(400, 'Every guest needs a name.');
-      return { id: isId(g.id) ? g.id : newId('g'), name: text(g.name, 120), menu: cleanMenu(g.menu), dietary: text(g.dietary, 300) };
+      return { id: isId(g.id) ? g.id : newId('g'), title: TITLES.includes(g.title) ? g.title : '', name: text(g.name, 120), menu: cleanMenu(g.menu), dietary: text(g.dietary, 300) };
     }) : []
   };
 }
@@ -341,7 +341,7 @@ async function myReply({ meetingId, id, code }) {
 // For any other device: the member types their name and booking code
 async function openReply({ meetingId, name, code }) {
   needMeeting(meetingId);
-  const typed = text(name).replace(/^(bro|wb|vwb|rwb)[.\s]+/i, '');
+  const typed = text(name).replace(/^((v|r|m)?\.?\s*w\.?\s*b(ro)?|bro)[.\s]+/i, '');
   const found = (await readReplies(meetingId)).filter((r) => sameName(r.name, typed) || sameName(r.name, name));
   if (found.some((r) => r.fails >= MAX_FAILS && r.resetAt > now())) throw new Problem(429, 'Too many tries. Please wait 15 minutes, or contact the Secretary.');
   const mine = found.find((r) => codeFits(r, code));

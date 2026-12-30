@@ -85,8 +85,10 @@
     var who = 'g' + (++guestCount), box = document.createElement('fieldset');
     box.className = 'guest'; box.dataset.who = who; box.dataset.id = g ? g.id : '';
     box.innerHTML = '<legend class="sr-only"></legend><div class="guest-head"><h3></h3><button type="button" class="link danger" data-remove>Remove</button></div>' +
-      '<label>Guest’s full name<input type="text" maxlength="120" data-name autocomplete="off" value="' + esc(g ? g.name : '') + '"></label>' + menuHtml(who, g && g.menu) +
+      '<div class="grid name-row"><label>Guest’s title<select data-title>' + service.titleOptions(g && g.title, 'Choose') + '<option value="none">No title (not a Freemason)</option></select></label>' +
+      '<label>Guest’s full name<input type="text" maxlength="120" data-name autocomplete="off" value="' + esc(g ? g.name : '') + '"></label></div>' + menuHtml(who, g && g.menu) +
       '<label>Guest’s allergies and dietary needs (optional)<input type="text" maxlength="300" data-dietary autocomplete="off" value="' + esc(g ? g.dietary : '') + '"></label>';
+    if (g && !g.title) box.querySelector('[data-title]').value = 'none';
     $('guests').appendChild(box); countGuests(); return box;
   }
   function countGuests() {
@@ -139,7 +141,8 @@
     bad = menuGap('me', 'your'); if (bad) return bad;
     var all = guestBoxes();
     for (var i = 0; i < all.length; i++) {
-      var name = all[i].querySelector('[data-name]');
+      var name = all[i].querySelector('[data-name]'), title = all[i].querySelector('[data-title]');
+      if (!title.value) return ['Please choose a title for guest ' + (i + 1) + '.', title];
       if (!name.value.trim()) return ['Please enter a name for guest ' + (i + 1) + '.', name];
       bad = menuGap(all[i].dataset.who, 'guest ' + (i + 1) + '’s'); if (bad) return bad;
     }
@@ -152,7 +155,7 @@
       attendance: coming ? 'attending' : 'not-attending', dining: eat ? 'dining' : 'not-dining', apologies: coming ? '' : $('apologies').value.trim(),
       memberMenu: eat ? readMenu('me') : null, dietary: eat ? $('dietary').value.trim() : '', paymentMethod: eat && meeting.booking.cost ? picked('payment') : '',
       guests: !eat ? [] : guestBoxes().map(function (b) {
-        return { id: b.dataset.id || service.newId('g'), name: b.querySelector('[data-name]').value.trim(), menu: readMenu(b.dataset.who), dietary: b.querySelector('[data-dietary]').value.trim() };
+        return { id: b.dataset.id || service.newId('g'), title: b.querySelector('[data-title]').value.replace('none', ''), name: b.querySelector('[data-name]').value.trim(), menu: readMenu(b.dataset.who), dietary: b.querySelector('[data-dietary]').value.trim() };
       })
     };
   }
@@ -166,10 +169,10 @@
   }
   function sentHtml(r, i) {
     var b = meeting.booking || {}, open = service.takingReplies(meeting), coming = r.attendance === 'attending', eat = r.dining === 'dining', n = 1 + r.guests.length;
-    var rows = [['Name', (r.title ? r.title + ' ' : '') + r.name], ['Meeting', coming ? 'Attending' : 'Apologies sent'], ['Message', r.apologies], ['Festive Board', !coming ? '' : eat ? 'Dining' : 'Not dining']];
+    var rows = [['Name', service.named(r)], ['Meeting', coming ? 'Attending' : 'Apologies sent'], ['Message', r.apologies], ['Festive Board', !coming ? '' : eat ? 'Dining' : 'Not dining']];
     if (eat) {
       rows.push(['Your meal', menuWords(r.memberMenu)], ['Dietary needs', r.dietary]);
-      r.guests.forEach(function (g) { rows.push(['Guest', g.name + '\n' + menuWords(g.menu) + (g.dietary ? '\nDietary needs: ' + g.dietary : '')]); });
+      r.guests.forEach(function (g) { rows.push(['Guest', service.named(g) + '\n' + menuWords(g.menu) + (g.dietary ? '\nDietary needs: ' + g.dietary : '')]); });
       if (b.cost) rows.push(['To pay', pounds(b.cost * n) + ' for ' + n + (n === 1 ? ' person' : ' people') + (r.paymentMethod === 'pay-on-day' ? ', on the day' : r.paymentMethod ? ', by bank transfer' : '')]);
     }
     return '<div class="box sent"><h2>' + (coming ? 'You’re on the list' : 'Your apologies have been sent') + '</h2><dl class="facts">' + facts(rows) + '</dl>' + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') +
@@ -225,6 +228,7 @@
   });
 
   /* ===== Start ===== */
+  $('nameTitle').innerHTML = service.titleOptions('', 'Choose');
   async function start() {
     var events = window.ECGL_EVENTS || [];
     if (!service.LIVE) events = (await call('getSite', {})).events;

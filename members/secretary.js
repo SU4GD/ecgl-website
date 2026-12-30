@@ -241,14 +241,15 @@
       replies = data.replies; $('rsvpStatus').textContent = ''; $('rsvpBody').hidden = false; drawReplies();
     } catch (err) { $('rsvpStatus').textContent = err.message; }
   }
-  function named(r) { return (r.title ? r.title + ' ' : '') + r.name; }
+  var named = service.named; // the title, then the name
+  $('rTitle').innerHTML = service.titleOptions('', 'None');
   // One entry for everybody eating, guests included
   function diners() {
     var out = [];
     replies.forEach(function (r) {
       if (r.dining !== 'dining') return;
       out.push({ key: r.id, host: r.id, sort: r.name, name: named(r), menu: r.memberMenu || {}, dietary: r.dietary });
-      (r.guests || []).forEach(function (g) { out.push({ key: r.id + ':' + g.id, host: r.id, sort: r.name + ' ' + g.name, short: g.name, name: g.name + ' (guest of ' + named(r) + ')', menu: g.menu || {}, dietary: g.dietary }); });
+      (r.guests || []).forEach(function (g) { out.push({ key: r.id + ':' + g.id, host: r.id, sort: r.name + ' ' + g.name, short: named(g), name: named(g) + ' (guest of ' + named(r) + ')', menu: g.menu || {}, dietary: g.dietary }); });
     });
     return out;
   }
@@ -278,7 +279,7 @@
     $('replyRows').innerHTML = replies.length ? replies.map(function (r) {
       var coming = r.attendance === 'attending', eat = r.dining === 'dining';
       var detail = !coming ? (r.apologies ? '“' + esc(r.apologies) + '”' : 'No message') : !eat ? 'Meeting only' :
-        esc(menuWords(r.memberMenu)) + (r.guests || []).map(function (g) { return '<br><b>Guest: ' + esc(g.name) + '</b> ' + esc(menuWords(g.menu)); }).join('');
+        esc(menuWords(r.memberMenu)) + (r.guests || []).map(function (g) { return '<br><b>Guest: ' + esc(named(g)) + '</b> ' + esc(menuWords(g.menu)); }).join('');
       return '<tr><th scope="row">' + esc(named(r)) + (r.code ? '<small class="no-print">Code ' + esc(r.code) + '</small>' : '') + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
         '</td><td class="act"><button type="button" class="link" data-edit="' + esc(r.id) + '" aria-label="Edit ' + esc(r.name) + '">Edit</button> <button type="button" class="link danger" data-delete="' + esc(r.id) + '" aria-label="Delete ' + esc(r.name) + '">Delete</button></td></tr>';
     }).join('') : '<tr><td colspan="5" class="hint">No replies yet. Use “Add a reply” for anyone who tells you by phone or email.</td></tr>';
@@ -298,7 +299,7 @@
     replies.forEach(function (r) {
       var pick = function (m) { return COURSES.map(function (c) { return (m || {})[c.choice] || ''; }); };
       rows.push([named(r), '', r.attendance === 'attending' ? 'Yes' : 'No', r.dining === 'dining' ? 'Yes' : 'No'].concat(pick(r.memberMenu), [r.dietary, PAYMENT[r.paymentMethod] || '', r.apologies]));
-      (r.guests || []).forEach(function (g) { rows.push([g.name, named(r), 'Yes', 'Yes'].concat(pick(g.menu), [g.dietary, '', ''])); });
+      (r.guests || []).forEach(function (g) { rows.push([named(g), named(r), 'Yes', 'Yes'].concat(pick(g.menu), [g.dietary, '', ''])); });
     });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
@@ -326,14 +327,14 @@
   }
   function drawGuests() {
     $('guestList').innerHTML = guestList.map(function (g, i) {
-      return '<fieldset class="course" data-guest="' + i + '"><legend>Guest ' + (i + 1) + '</legend><label>Name<input type="text" maxlength="120" data-gname value="' + esc(g.name) + '"></label>' + selects('gpick', g.menu) +
+      return '<fieldset class="course" data-guest="' + i + '"><legend>Guest ' + (i + 1) + '</legend><div class="grid name-row"><label>Title<select data-gtitle>' + service.titleOptions(g.title, 'None') + '</select></label><label>Name<input type="text" maxlength="120" data-gname value="' + esc(g.name) + '"></label></div>' + selects('gpick', g.menu) +
         '<label>Dietary needs<input type="text" maxlength="300" data-gdiet value="' + esc(g.dietary) + '"></label><button type="button" class="link danger" data-drop="' + i + '">Remove guest ' + (i + 1) + '</button></fieldset>';
     }).join('');
     $('addGuest').hidden = guestList.length >= 10;
   }
   function readGuests() {
     guestList = Array.from($('guestList').querySelectorAll('[data-guest]')).map(function (box, i) {
-      return { id: guestList[i].id, name: box.querySelector('[data-gname]').value.trim(), menu: readSelects(box, 'gpick'), dietary: box.querySelector('[data-gdiet]').value.trim() };
+      return { id: guestList[i].id, title: box.querySelector('[data-gtitle]').value, name: box.querySelector('[data-gname]').value.trim(), menu: readSelects(box, 'gpick'), dietary: box.querySelector('[data-gdiet]').value.trim() };
     });
   }
   function replySections() {
@@ -350,7 +351,7 @@
   }
   $('addReply').addEventListener('click', function () { openReply(null); });
   document.querySelectorAll('input[name="kind"]').forEach(function (x) { x.addEventListener('change', replySections); });
-  $('addGuest').addEventListener('click', function () { readGuests(); guestList.push({ id: newId('g'), name: '', menu: {}, dietary: '' }); drawGuests(); var n = $('guestList').querySelectorAll('[data-gname]'); n[n.length - 1].focus(); });
+  $('addGuest').addEventListener('click', function () { readGuests(); guestList.push({ id: newId('g'), title: '', name: '', menu: {}, dietary: '' }); drawGuests(); var n = $('guestList').querySelectorAll('[data-gname]'); n[n.length - 1].focus(); });
   $('guestList').addEventListener('click', function (e) { if (!e.target.dataset.drop) return; readGuests(); guestList.splice(Number(e.target.dataset.drop), 1); drawGuests(); });
   $('replyRows').addEventListener('click', async function (e) {
     var id = e.target.dataset.edit || e.target.dataset.delete, r = replies.find(function (x) { return x.id === id; }); if (!r) return;

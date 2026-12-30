@@ -22,6 +22,13 @@ window.ECGL_SERVICE = (function () {
   }
   function sameName(a, b) { var tidy = function (s) { return String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }; return tidy(a) === tidy(b); }
 
+  // The titles UGLE uses, for the menus on both pages. backend/index.mjs has the same list
+  var TITLES = { Bro: 'Brother', WBro: 'Worshipful Brother', VWBro: 'Very Worshipful Brother', RWBro: 'Right Worshipful Brother', MWBro: 'Most Worshipful Brother' };
+  function titleOptions(chosen, blank) {
+    return '<option value="">' + blank + '</option>' + Object.keys(TITLES).map(function (t) { return '<option value="' + t + '"' + (t === chosen ? ' selected' : '') + '>' + TITLES[t] + ' (' + t + ')</option>'; }).join('');
+  }
+  function named(who) { return (who.title ? who.title + ' ' : '') + who.name; }
+
   // The same kind of booking code as the real service gives (backend/index.mjs)
   function newCode() {
     var letters = 'BCDFGHJKMNPQRSTVWXYZ23456789', bytes = crypto.getRandomValues(new Uint8Array(6));
@@ -89,7 +96,7 @@ window.ECGL_SERVICE = (function () {
     var preview = window.ecglPreviewMemory = window.ecglPreviewMemory || previewStore();
     preview.plans = preview.plans || {};
     var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
-    list.forEach(function (r) { r.code = r.code || newCode(); });
+    list.forEach(function (r) { r.code = r.code || newCode(); r.title = (r.title || '').replace(/WB$/, 'WBro'); }); // replies tried out before titles changed say WB
     var keep = function (reply) { reply.code = (list.find(function (r) { return r.id === reply.id; }) || {}).code || newCode(); preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== reply.id; }).concat(reply); };
     if (action === 'getSite') result = s;
     if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }
@@ -107,7 +114,7 @@ window.ECGL_SERVICE = (function () {
       keep(sent); result = { reply: sent };
     }
     if (action === 'openReply') {
-      var typed = d.name.replace(/^\s*(bro|wb|vwb|rwb)[.\s]+/i, '');
+      var typed = d.name.replace(/^\s*((v|r|m)?\.?\s*w\.?\s*b(ro)?|bro)[.\s]+/i, '');
       result = { reply: list.find(function (r) { return (sameName(r.name, typed) || sameName(r.name, d.name)) && plainCode(r.code) === plainCode(d.code); }) };
       if (!result.reply) throw new Error('We can’t find a reply with that name and code. Please check both, or contact the Secretary.');
     }
@@ -123,5 +130,5 @@ window.ECGL_SERVICE = (function () {
     try { localStorage.removeItem(PREVIEW_KEY); localStorage.removeItem('ecglMyReplies'); } catch (e) { /* nothing was stored */ }
   }
 
-  return { LIVE: LIVE, call: LIVE ? liveCall : previewCall, resetPreview: resetPreview, startingEvents: startingEvents, takingReplies: takingReplies, newId: newId, todayKey: todayKey, byDate: byDate };
+  return { LIVE: LIVE, call: LIVE ? liveCall : previewCall, resetPreview: resetPreview, startingEvents: startingEvents, takingReplies: takingReplies, newId: newId, titleOptions: titleOptions, named: named, todayKey: todayKey, byDate: byDate };
 })();
