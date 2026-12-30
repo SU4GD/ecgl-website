@@ -406,7 +406,8 @@ document.getElementById('year').textContent=new Date().getFullYear();
     if(PREVIEW){
       var admin=fits(SAMPLE_ADMIN,u,p);
       if(!admin && !(fits(SAMPLE_MEMBER,u,p) && !forAdmin)) throw new Error("That username or password isn't right. Please try again.");
-      try{ sessionStorage.setItem('ecglPreview','yes'); if(admin) sessionStorage.setItem('ecglPreviewAdmin','yes'); }catch(x){}
+      // Signing in as a member ends an earlier admin sign-in, as it does on the real site
+      try{ sessionStorage.setItem('ecglPreview','yes'); if(admin) sessionStorage.setItem('ecglPreviewAdmin','yes'); else sessionStorage.removeItem('ecglPreviewAdmin'); }catch(x){}
       return admin?'admin':'member';
     }
     var res, data={};
