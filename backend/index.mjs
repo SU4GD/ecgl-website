@@ -2,8 +2,8 @@
  * ECGL SECRETARY'S ADMIN: the part that runs on Amazon (AWS Lambda), not in the browser.
  * NEVER upload this folder to the website bucket. See README.md for what it needs.
  *
- * Serves two pages: the Secretary's admin page, and the members' Meeting RSVP page (dining.html).
- * Both send one kind of request: a POST containing { action: '...', ... }.
+ * Serves the login screen, the Secretary's admin page, and the members' Meeting RSVP page (dining.html).
+ * They all send one kind of request: a POST containing { action: '...', ... }.
  * What it keeps, and where:
  *   - DynamoDB table (private): the calendar, the document list, every reply, and the table plans.
  *   - Website bucket: the PDFs, and members/live/site-data.js, which the members'
@@ -16,8 +16,9 @@ import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } fro
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const env = (name) => process.env[name] || '';
-const TOKEN_HOURS = 4;
-const MAX_FAILS = 10;           // wrong passwords (or booking codes for one reply) allowed...
+const PASS_HOURS = { member: 12, admin: 4 };   // how long a sign-in lasts
+const MOST_TRIES = { member: 20, admin: 10 };  // sign-in tries for one visitor in 15 minutes
+const MAX_FAILS = 10;           // wrong booking codes for one reply allowed...
 const LOCK_SECONDS = 15 * 60;   // ...before a 15 minute pause
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
@@ -102,50 +103,59 @@ function cleanReply(r) {
 }
 
 /* ---------- Signing in ---------- */
-const sha = (value) => crypto.createHash('sha256').update(String(value)).digest();
-// Built from both settings, so changing the password signs everybody out
-const signingKey = () => sha(`${env('SESSION_SECRET')}|${env('ADMIN_PASSWORD')}`);
-const signature = (body) => crypto.createHmac('sha256', signingKey()).update(body).digest('base64url');
-
-function makeToken() {
-  const expires = now() + TOKEN_HOURS * 3600;
-  const body = `admin.${expires}`;
-  return { token: `${body}.${signature(body)}`, expires };
-}
-
-function requireSignIn(event) {
-  const token = (event.headers?.authorization || '').replace(/^Bearer\s+/i, '');
-  const [role, expires, given] = token.split('.');
-  const good = given && role === 'admin' && Number(expires) > now() &&
-    crypto.timingSafeEqual(sha(given), sha(signature(`${role}.${expires}`)));
-  if (!good) throw new Problem(401, 'Please sign in again.');
-}
-
 /*
- * The members' pass. It is written into members/live/site-data.js, which sits behind the
- * members' password, so anybody who can open the RSVP page already has it: no second sign-in.
- * All it allows is sending a reply, and opening or changing a reply with its booking code.
+ * Everybody signs in on members/login.html: members with the shared login, the Secretary with their own.
+ * Signing in gives the browser a pass, kept in a cookie that code on the page can't read:
+ *     role.expires.fingerprint.signature
+ * front-door.js checks the signature before sending any members' page. This file checks it again,
+ * and the fingerprint too, so changing a password ends the passes that were given out with the old one.
  */
-export const memberPass = () => `member.${crypto.createHmac('sha256', sha(`member|${env('SESSION_SECRET')}`)).update('member').digest('base64url')}`;
-function requireMember(event) {
-  const pass = (event.headers?.authorization || '').replace(/^Bearer\s+/i, '');
-  if (!crypto.timingSafeEqual(sha(pass), sha(memberPass()))) throw new Problem(401, 'Please reload the page and try again.');
+const sha = (value) => crypto.createHash('sha256').update(String(value)).digest();
+const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
+const signature = (words) => crypto.createHmac('sha256', env('SESSION_SECRET')).update(words).digest('base64url');
+const fingerprint = (role) => signature(`password|${role}|${env(`${role.toUpperCase()}_PASSWORD`)}`).slice(0, 16);
+const cookie = (value, more = '') => `__Host-ecgl=${value}; Path=/; Secure; HttpOnly; SameSite=Lax${more}`;
+
+function makePass(role) {
+  const words = `${role}.${now() + PASS_HOURS[role] * 3600}.${fingerprint(role)}`;
+  return `${words}.${signature(words)}`;
 }
 
-async function signIn({ password }) {
-  const Key = { pk: 'LOGIN', sk: 'LOGIN' };
-  const record = (await db(new GetCommand({ TableName: TableName(), Key, ConsistentRead: true }))).Item;
-  const recent = record && record.resetAt > now() ? record.fails : 0;
-  if (recent >= MAX_FAILS) throw new Problem(429, 'Too many wrong passwords. Please wait 15 minutes and try again.');
-  if (!crypto.timingSafeEqual(sha(password ?? ''), sha(env('ADMIN_PASSWORD')))) {
-    const resetAt = now() + LOCK_SECONDS;
-    await db(recent
-      ? new UpdateCommand({ TableName: TableName(), Key, UpdateExpression: 'SET resetAt = :r ADD fails :one', ExpressionAttributeValues: { ':r': resetAt, ':one': 1 } })
-      : new PutCommand({ TableName: TableName(), Item: { ...Key, fails: 1, resetAt } }));
-    throw new Problem(403, 'That password is not right.');
-  }
-  if (record) await db(new DeleteCommand({ TableName: TableName(), Key }));
-  return makeToken();
+function roleOf(event) {
+  const pass = (event.cookies || []).find((c) => c.startsWith('__Host-ecgl='))?.slice('__Host-ecgl='.length) || '';
+  const [role, expires, print, given] = pass.split('.');
+  const good = given && Object.hasOwn(PASS_HOURS, role) && same(given, signature(`${role}.${expires}.${print}`)) &&
+    Number(expires) > now() && same(print, fingerprint(role));
+  return good ? role : '';
+}
+
+// front-door.js signs the visitor's address. Without that, the request did not come through the website
+function visitorOf(event) {
+  const [ip, given] = String(event.headers?.['x-ecgl-visitor'] || '').split('|');
+  if (!ip || !given || !same(given, signature(`visitor|${ip}`))) throw new Problem(400, 'Please use the website.');
+  // One home or phone can use many of the newer, longer addresses, but they all start the same way
+  return ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+}
+
+const sameLogin = (a, b) => same(String(a).trim().toLowerCase(), b.toLowerCase());
+
+// The box on the admin page sends a password only. The login screen sends a username too
+async function signIn({ username, password, admin }, visitor) {
+  const role = sameLogin(username ?? '', env('ADMIN_USERNAME')) || (admin === true && username === undefined) ? 'admin' : 'member';
+  // Tries are counted before the password is checked, for each visitor and login separately,
+  // so one person guessing can't lock everybody else out. The visitor's address itself is not kept
+  const period = Math.floor(now() / LOCK_SECONDS);
+  const Key = { pk: 'LOGIN', sk: `${role}#${signature(`tries|${visitor}`).slice(0, 22)}#${period}` };
+  const { Attributes } = await db(new UpdateCommand({
+    TableName: TableName(), Key, UpdateExpression: 'SET expires = :e ADD tries :one',
+    ExpressionAttributeValues: { ':e': (period + 2) * LOCK_SECONDS, ':one': 1 }, ReturnValues: 'ALL_NEW'
+  }));
+  if (Attributes.tries > MOST_TRIES[role]) throw new Problem(429, 'Too many wrong tries. Please wait 15 minutes and try again.');
+  const right = role === 'admin' ? same(password ?? '', env('ADMIN_PASSWORD'))
+    : sameLogin(username ?? '', env('MEMBER_USERNAME')) && same(password ?? '', env('MEMBER_PASSWORD'));
+  if (!right || (admin === true && role !== 'admin')) throw new Problem(403, 'That username or password isn\'t right. Please try again.');
+  await db(new DeleteCommand({ TableName: TableName(), Key }));
+  return role;
 }
 
 /* ---------- The calendar and document list ---------- */
@@ -182,7 +192,7 @@ export function siteFile(site) {
 async function publish(site) {
   try {
     await services.s3.send(new PutObjectCommand({
-      Bucket: Bucket(), Key: 'members/live/site-data.js', Body: `${siteFile(site)}window.ECGL_MEMBER_PASS = ${JSON.stringify(memberPass())};\n`,
+      Bucket: Bucket(), Key: 'members/live/site-data.js', Body: siteFile(site),
       ContentType: 'text/javascript; charset=utf-8', CacheControl: 'no-cache'
     }));
   } catch (err) {
@@ -387,40 +397,42 @@ async function clearReplies({ meetingId }) {
 const actions = { getSite, saveEvents, startUpload, finishUpload, deleteDocument, getReplies, saveReply, deleteReply, savePlan, clearReplies };
 const memberActions = { sendReply, myReply, openReply };
 
-function respond(statusCode, body) {
+function respond(statusCode, body, cookies = []) {
   return {
-    statusCode,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-      'Access-Control-Allow-Origin': env('SITE_ORIGIN'),
-      'Access-Control-Allow-Headers': 'content-type,authorization',
-      'Access-Control-Allow-Methods': 'POST'
-    },
-    body: body ? JSON.stringify(body) : ''
+    // CloudFront swaps any 403 or 404 for the page-not-found page, which would lose our message
+    statusCode: statusCode === 403 || statusCode === 404 ? 422 : statusCode,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    cookies,
+    body: JSON.stringify(body)
   };
 }
 
+// Refuse to run half set up: an empty password must never let anyone in
+const ready = () => env('ADMIN_PASSWORD').length >= 12 && env('MEMBER_PASSWORD').length >= 8 && env('SESSION_SECRET').length >= 32 &&
+  env('ADMIN_USERNAME') && env('MEMBER_USERNAME') && env('TABLE') && env('WEBSITE_BUCKET') &&
+  env('ADMIN_PASSWORD') !== env('MEMBER_PASSWORD') && !sameLogin(env('ADMIN_USERNAME'), env('MEMBER_USERNAME'));
+
 export const handler = async (event) => {
   try {
-    const method = event.requestContext?.http?.method;
-    if (method === 'OPTIONS') return respond(204);
-    if (method !== 'POST') throw new Problem(405, 'Not available.');
-    // Refuse to run half set up: an empty password must never let anyone in
-    if (env('ADMIN_PASSWORD').length < 12 || env('SESSION_SECRET').length < 32 || !env('TABLE') || !env('WEBSITE_BUCKET')) {
-      console.error('SETTINGS MISSING: check ADMIN_PASSWORD (12+ characters), SESSION_SECRET (32+), TABLE and WEBSITE_BUCKET');
-      throw new Problem(500, 'The admin service has not been fully set up yet.');
+    if (!ready()) {
+      console.error('SETTINGS MISSING OR TOO SHORT: see the table in README.md');
+      throw new Problem(500, 'The members\' area has not been fully set up yet.');
     }
+    const visitor = visitorOf(event);
+    // Only our own pages can send JSON here, so another website can't act for somebody who is signed in
+    if (event.requestContext?.http?.method !== 'POST' || !/^application\/json/i.test(event.headers?.['content-type'] || '')) throw new Problem(405, 'Not available.');
     let body;
     try {
       body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body);
     } catch (err) { throw new Problem(400, 'That request could not be read.'); }
-    if (body?.action === 'signIn') return respond(200, await signIn(body));
-    if (Object.hasOwn(memberActions, body?.action)) {
-      requireMember(event);
-      return respond(200, await memberActions[body.action](body));
+    if (body?.action === 'signIn') {
+      const role = await signIn(body, visitor);
+      return respond(200, { role }, [cookie(makePass(role))]);
     }
-    requireSignIn(event);
+    if (body?.action === 'signOut') return respond(200, {}, [cookie('', '; Max-Age=0')]);
+    const role = roleOf(event), forMembers = Object.hasOwn(memberActions, body?.action);
+    if (role !== 'admin' && !(role === 'member' && forMembers)) throw new Problem(401, 'Please sign in again.');
+    if (forMembers) return respond(200, await memberActions[body.action](body));
     if (!Object.hasOwn(actions, body?.action)) throw new Problem(400, 'Unknown request.');
     return respond(200, await actions[body.action](body));
   } catch (err) {

@@ -30,18 +30,19 @@ window.ECGL_SERVICE = (function () {
   function plainCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 
   /* ===== LIVE ===== */
-  // onSignedOut is called if the pass is refused
-  async function liveCall(action, details, pass, onSignedOut) {
+  // The browser sends the visitor's pass by itself. onSignedOut is called if it has run out
+  async function liveCall(action, details, onSignedOut) {
     var res, data;
     try {
       res = await fetch(window.ECGL_ADMIN_API, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (pass || '') },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ action: action }, details))
       });
     } catch (e) { throw new Error('Could not reach the website. Check your internet connection and try again.'); }
     try { data = await res.json(); } catch (e) { data = {}; }
     if (res.status === 401 && onSignedOut) onSignedOut();
+    else if (res.status === 401) throw new Error('You have been signed out. Open the members’ area in another tab, sign in, then come back here and try again. Nothing you have typed is lost.');
     if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
     return data;
   }

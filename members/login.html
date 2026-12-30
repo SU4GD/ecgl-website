@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
+<script src="gate.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Member sign in | Essex County Golf Lodge No. 10045</title>
@@ -264,6 +265,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .login-btn{margin-top:1.4rem;font:inherit;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;background:var(--pine);color:var(--paper);border:0;border-radius:2px;padding:.95rem 1.4rem;cursor:pointer;transition:background .2s}
 .login-btn:hover,.login-btn:focus-visible{background:var(--fairway)}
 .login-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.signed-out{text-align:center;margin-bottom:1.2rem;color:var(--fairway)}
 .login-error{margin-top:1rem;font-size:.9rem;color:#9B2C2C}
 .login-note{margin-top:1.2rem;font-size:.85rem;line-height:1.6;color:var(--muted)}
 .login-back{text-align:center;margin-top:1.6rem}
@@ -298,20 +300,21 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
   <div class="hero-inner">
     <p class="eyebrow">Members' area</p>
     <h1 class="page-title" id="loginTitle">Member sign in</h1>
-    <p class="page-sub">Preview version for the committee</p>
+    <p class="page-sub" id="loginSub">Essex County Golf Lodge No. 10045</p>
   </div>
 </section>
 
 <section class="login-section">
   <div class="container">
+    <p class="signed-out" id="signedOut" role="status" hidden>You are signed out.</p>
     <form class="login-card" id="loginForm" novalidate>
       <label for="username">Username</label>
       <input id="username" name="username" type="text" autocomplete="username" autocapitalize="characters" required>
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <p class="login-error" id="loginError" role="alert" hidden>That username or password isn't right. Please try again.</p>
-      <button type="submit" class="login-btn">Sign in</button>
-      <p class="login-note">This is a temporary sign-in for reviewing the new website. If you need the details, please ask the Lodge Secretary.</p>
+      <p class="login-error" id="loginError" role="alert" hidden></p>
+      <button type="submit" class="login-btn" id="loginButton">Sign in</button>
+      <p class="login-note" id="loginNote">All members share one username and password. If you need them, please ask the Lodge Secretary.</p>
     </form>
     <p class="login-back"><a href="../index.html" class="textlink">Back to the home page</a></p>
     <p class="login-admin"><a href="login.html?next=secretary.html" id="loginSwitch">Admin sign in</a></p>
@@ -378,29 +381,53 @@ document.getElementById('year').textContent=new Date().getFullYear();
 })();
 </script>
 <script>
-/* TEMPORARY PREVIEW LOGIN - not real security. Delete before launch (see gate.js). */
+/*
+ * The login screen. On the real site the service on Amazon checks the details (backend/index.mjs).
+ * On the GitHub preview it checks the made-up ones below, which are not real security.
+ */
 (function(){
-  // The admin sign-in stands in for the Secretary's own password, which the real admin page asks for
-  var MEMBER=['ECGL','1212'], ADMIN=['SECRETARY','10045'];
-  var next=new URLSearchParams(location.search).get('next')||'index.html';
-  if(!/^[a-z_]+\.html$/.test(next)) next='index.html';
-  if(next==='secretary.html'){
-    document.getElementById('loginTitle').textContent='Admin sign in';
+  var PREVIEW=!window.ECGL_ADMIN_API, SAMPLE_MEMBER=['ECGL','1212'], SAMPLE_ADMIN=['SECRETARY','10045'];
+  function $(id){return document.getElementById(id);}
+  var asked=new URLSearchParams(location.search), next=asked.get('next')||'index.html';
+  if(!/^([a-z_]+\.html|documents\/[\w-]+\.pdf)$/.test(next)) next='index.html';
+  var forAdmin=next==='secretary.html';
+  if(forAdmin){
+    $('loginTitle').textContent='Admin sign in';
     document.title=document.title.replace(/^[^|]*/,'Admin sign in ');
-    var other=document.getElementById('loginSwitch'); other.textContent='Member sign in'; other.href='login.html';
+    $('loginSwitch').textContent='Member sign in'; $('loginSwitch').href='login.html';
   }
-  var form=document.getElementById('loginForm'), err=document.getElementById('loginError');
-  form.addEventListener('submit',function(e){
-    e.preventDefault();
-    var u=document.getElementById('username').value.trim().toUpperCase();
-    var p=document.getElementById('password').value;
-    var admin=u===ADMIN[0] && p===ADMIN[1], member=u===MEMBER[0] && p===MEMBER[1];
-    if(admin || (member && next!=='secretary.html')){
+  $('signedOut').hidden=!asked.has('signedout');
+  if(PREVIEW){
+    $('loginSub').textContent='Preview version for the committee';
+    $('loginNote').textContent='This is a temporary sign-in for reviewing the new website. If you need the details, please ask the Lodge Secretary.';
+  }
+  function fits(pair,u,p){return u.toUpperCase()===pair[0] && p===pair[1];}
+  async function check(u,p){
+    if(PREVIEW){
+      var admin=fits(SAMPLE_ADMIN,u,p);
+      if(!admin && !(fits(SAMPLE_MEMBER,u,p) && !forAdmin)) throw new Error("That username or password isn't right. Please try again.");
       try{ sessionStorage.setItem('ecglPreview','yes'); if(admin) sessionStorage.setItem('ecglPreviewAdmin','yes'); }catch(x){}
-      location.replace(admin?'secretary.html':next);
-    } else {
-      err.hidden=false; document.getElementById('password').value=''; document.getElementById('password').focus();
+      return admin?'admin':'member';
     }
+    var res, data={};
+    try{ res=await fetch(window.ECGL_ADMIN_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signIn',username:u,password:p,admin:forAdmin})}); }
+    catch(x){ throw new Error('Could not reach the website. Check your internet connection and try again.'); }
+    try{ data=await res.json(); }catch(x){}
+    if(!res.ok) throw new Error(data.error||'Something went wrong. Please try again in a minute.');
+    return data.role;
+  }
+  $('loginForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var button=$('loginButton'); button.disabled=true; $('loginError').hidden=true; $('signedOut').hidden=true;
+    try{
+      var role=await check($('username').value.trim(),$('password').value);
+      try{ sessionStorage.removeItem('ecglSignedOut'); }catch(x){}
+      location.replace(role==='admin'?'secretary.html':next);
+    }catch(err){
+      $('loginError').textContent=err.message; $('loginError').hidden=false;
+      $('password').value=''; $('password').focus();
+    }
+    button.disabled=false;
   });
 })();
 </script>

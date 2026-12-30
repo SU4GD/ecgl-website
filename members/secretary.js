@@ -72,9 +72,8 @@
   // The saving itself is in service.js, which the members' RSVP page shares
   var LIVE = service.LIVE;
   function call(action, details) {
-    return service.call(action, details, sessionStorageToken(), function () { showSignIn('Your session has ended. Sign in again and carry on: nothing you have typed is lost.'); });
+    return service.call(action, details, function () { showSignIn('Your session has ended. Sign in again and carry on: nothing you have typed is lost.'); });
   }
-  function sessionStorageToken() { try { return sessionStorage.getItem('ecglAdminToken') || ''; } catch (e) { return ''; } }
 
   async function saveEvents(events) {
     site = await call('saveEvents', { version: site.version, events: events });
@@ -82,9 +81,10 @@
   }
 
   /* ===== 3. SIGNING IN ===== */
-  var started = false;
+  // People arrive through login.html. This box is for when the sign-in runs out while they are working
+  var started = false, signedIn = true;
   function showSignIn(message) {
-    sessionStorage.removeItem('ecglAdminToken');
+    signedIn = false;
     problem('signInProblem', message);
     if (!$('signInDialog').open) $('signInDialog').showModal();
     $('password').value = ''; $('password').focus();
@@ -93,10 +93,10 @@
     e.preventDefault();
     busy($('signInButton'), 'Signing in…', async function () {
       try {
-        var res = await fetch(window.ECGL_ADMIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signIn', password: $('password').value }) });
+        var res = await fetch(window.ECGL_ADMIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signIn', admin: true, password: $('password').value }) });
         var data = await res.json();
         if (!res.ok) throw new Error(data.error);
-        sessionStorage.setItem('ecglAdminToken', data.token);
+        signedIn = true;
         problem('signInProblem', '');
         $('signInDialog').close();
         if (!started) await start();
@@ -104,12 +104,8 @@
     });
   });
   // Pressing Escape can close the box without signing in: if so, open it again
-  $('signInDialog').addEventListener('close', function () { if (!sessionStorage.getItem('ecglAdminToken')) this.showModal(); });
-  $('signOut').addEventListener('click', async function () {
-    if (!(await okToLeave())) return;
-    sessionStorage.removeItem('ecglAdminToken');
-    location.href = 'index.html';
-  });
+  $('signInDialog').addEventListener('close', function () { if (!signedIn) this.showModal(); });
+  window.ecglBeforeSignOut = function () { return okToLeave(); }; // the Sign out button is in gate.js
   $('resetPreview').addEventListener('click', async function () {
     if (!(await ask('Reset the preview?', 'This puts the preview back to how it started. Nothing on the real site is affected.', 'Reset'))) return;
     service.resetPreview();
@@ -731,6 +727,6 @@
       $('dDate').value = todayKey(); docDay(); drawAll(); suggestTitle(); showTab('meetings');
     } catch (err) { $('loading').textContent = err.message; }
   }
-  $('previewNote').hidden = LIVE; $('signOut').hidden = !LIVE;
-  if (LIVE && !sessionStorage.getItem('ecglAdminToken')) showSignIn(''); else start();
+  $('previewNote').hidden = LIVE;
+  start();
 })();

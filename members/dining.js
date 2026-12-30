@@ -25,7 +25,7 @@
   function pounds(n) { return '£' + n.toFixed(2).replace(/\.00$/, ''); }
   function picked(name) { var x = document.querySelector('input[name="' + name + '"]:checked'); return x ? x.value : ''; }
   function setPick(name, value) { document.querySelectorAll('input[name="' + name + '"]').forEach(function (x) { x.checked = x.value === value; }); }
-  function call(action, details) { return service.call(action, details, window.ECGL_MEMBER_PASS); }
+  function call(action, details) { return service.call(action, details); }
   function facts(rows) { return rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join(''); }
 
   /* ===== This device's own replies ===== */
