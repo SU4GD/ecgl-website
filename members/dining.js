@@ -60,6 +60,7 @@
     if (!meeting || meeting.id !== id) return; // another meeting was chosen meanwhile
     if (failed) { $('closed').textContent = failed; return; }
     $('closed').hidden = open;
+    $('findText').textContent = (open ? 'Edit' : 'See') + ' your reply with your booking code'; // it can't be edited once replies have closed
     $('closed').innerHTML = b.open ? 'Replies for this meeting have closed. Please contact the Secretary at <a class="inline" href="mailto:secretary@essexcgl.org.uk">secretary@essexcgl.org.uk</a>.' : 'This meeting isn’t open for replies yet. The Secretary will let you know when it is.';
     if (sent.length) showSent(); else if (open) showForm(null); else $('find').hidden = !b.open; // closed: a reply can still be looked at
   }
