@@ -176,7 +176,7 @@
       if (b.cost) rows.push(['To pay', pounds(b.cost * n) + ' for ' + n + (n === 1 ? ' person' : ' people') + (r.paymentMethod === 'pay-on-day' ? ', on the day' : r.paymentMethod ? ', by bank transfer' : '')]);
     }
     return '<div class="box sent"><h2>' + (coming ? 'Your booking is confirmed' : 'Your apologies have been sent') + '</h2>' +
-      (open ? '<p class="hint note">Please make a note of your booking code, as you won’t be sent an email. With it you can change your reply on any device' + (b.closes ? ' until ' + longDate(b.closes) : '') + '.</p>' : '') + '<dl class="facts">' + facts(rows) + '</dl>' + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') +
+      (open ? '<p class="hint note">Please make a note of your booking code, as you won’t be sent an email. With it you can change your reply on any device' + (b.closes ? ' until ' + longDate(b.closes) : '') + '.</p>' : '') + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') + '<dl class="facts">' + facts(rows) + '</dl>' +
       (eat && b.cost && r.paymentMethod === 'bank-transfer' ? '<div class="bank"><h3>Bank transfer</h3><p>' + (b.payment ? esc(b.payment) + '\nReference: ' + esc(reference(r)) : 'The Secretary will send you the bank details.') + '</p></div>' : '') +
       (open ? '<div class="row" style="margin-top:1.2rem"><button type="button" class="action plain" data-change="' + i + '">Change this reply</button></div>' : '') + '</div>';
   }
