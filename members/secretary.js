@@ -560,7 +560,7 @@
     }
     $('room').innerHTML = html + '</div>';
     $('room').style.setProperty('--room', Math.max(plan.top * 88, plan.sprigs * 262) + 'px');
-    $('planHeading').textContent = e.title + ', ' + longDate(e.date);
+    $('listHeading').textContent = $('planHeading').textContent = e.title + ', ' + longDate(e.date);
 
     Object.keys(OFFICERS).forEach(function (r) {
       $('o_' + r).innerHTML = '<option value="">Not chosen</option>' + people.map(function (x) { return '<option value="' + esc(x.key) + '"' + (plan.officers[r] === x.key ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
@@ -669,7 +669,15 @@
       try { await call('savePlan', { meetingId: meetingId, plan: plan }); dirty = false; drawPlan(); say('Table plan saved.'); } catch (err) { say(err.message, true); }
     });
   });
-  $('printPlan').addEventListener('click', function () { window.print(); });
+  $('printPlan').addEventListener('click', function () { $('printDialog').showModal(); });
+  $('printForm').addEventListener('submit', function (e) {
+    e.preventDefault(); $('printDialog').close();
+    var what = this.elements.what.value;
+    document.body.dataset.print = what; // the page's print styles read this
+    $('paper').textContent = '@page{size:A4 ' + (what === 'list' ? 'portrait' : 'landscape') + ';margin:10mm}';
+    window.print();
+  });
+  window.addEventListener('afterprint', function () { $('paper').textContent = ''; });
   $('planPicker').addEventListener('change', async function () {
     var wanted = this.value;
     if (await okToLeave()) { choose(wanted); loadPlan(); } else this.value = meetingId;
