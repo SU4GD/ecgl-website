@@ -48,7 +48,7 @@ test('replies are private, and go when their meeting goes', async () => {
   assert.equal((await call('saveReply', { meetingId: 'ev_nope', reply: { name: 'X' } }, t)).status, 404);
   // Table plan: kept, tidied, never shown to members, and not mistaken for a reply
   const { plan } = await call('savePlan', { meetingId: 'ev_1', plan: { top: 9, longest: 12, spare: 0, sprigs: 1, side: 4, officers: { sw: reply.id, jw: '<b>' }, seats: { T5: reply.id, S1L1: `${reply.id}:${reply.guests[0].id}`, 'bad seat': 'x', T6: '<b>' } } }, t);
-  assert.equal(plan.sprigs, 2); assert.deepEqual(plan.officers, { master: '', sw: reply.id, jw: '' }); assert.deepEqual(Object.keys(plan.seats), ['T5', 'S1L1']);
+  assert.equal(plan.sprigs, 2); assert.deepEqual(plan.officers, { tyler: '', master: '', ipm: '', sw: reply.id, jw: '' }); assert.deepEqual(Object.keys(plan.seats), ['T5', 'S1L1']);
   const both = await call('getReplies', { meetingId: 'ev_1' }, t); assert.equal(both.replies.length, 1); assert.deepEqual(both.plan, plan);
   const s = await call('saveEvents', { version: 1, events: [] }, t); assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).plan, null); assert.equal(s.version, 2); assert.ok(!live().includes('Private Person'));
   assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).replies.length, 0);

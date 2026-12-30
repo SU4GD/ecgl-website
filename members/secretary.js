@@ -459,14 +459,16 @@
    * Lodge rules (John, 30 Dec 2026):
    *   - The two OUTER sprigs always seat someone at the foot. Sprigs between them never do.
    *   - Outer sprig on the Master's right: the Senior Warden. On his left: the Junior Warden.
-   * plan.officers says who the Master and Wardens are. Whoever sits in those
+   *   - Top table: the Tyler always has the end place on the Master's right, and the
+   *     Immediate Past Master the place directly on the Master's left.
+   * plan.officers says who holds these five offices. Whoever sits in those
    * places holds the office, however they were put there: by click, by drag or by the boxes.
    */
   var PER_TABLE = 3;     // people down each side of one 6ft table
   var TABLE_FEET = 6;
   var plan = null, people = [], held = null; // held: the person picked up, waiting for a place
 
-  var OFFICERS = { master: 'Master', sw: 'Senior Warden', jw: 'Junior Warden' };
+  var OFFICERS = { tyler: 'Tyler', master: 'Master', ipm: 'IPM', sw: 'Senior Warden', jw: 'Junior Warden' };
 
   function capacity(p) { return p.top + p.sprigs * p.side * 2 + 2; } // the 2 are the Wardens
   // Always at least two sprigs. Adds another only when they would be longer than the limit.
@@ -478,7 +480,9 @@
     }
   }
   // Sprig 1 is drawn on the left, which is the Master's right because he faces the room
-  function officerSeat(p, role) { return role === 'master' ? 'T' + middle(p) : role === 'sw' ? 'S1F' : 'S' + p.sprigs + 'F'; }
+  function officerSeat(p, role) {
+    return { tyler: 'T1', master: 'T' + middle(p), ipm: 'T' + (middle(p) + 1), sw: 'S1F', jw: 'S' + p.sprigs + 'F' }[role];
+  }
   function roleAt(id) { return Object.keys(OFFICERS).find(function (r) { return officerSeat(plan, r) === id; }); }
   // Puts the officers in their own places, and clears places that no longer exist. Gives back who was moved off.
   function settle(p) {
@@ -499,7 +503,7 @@
       if (s === p.sprigs) out.push({ id: 'S' + s + 'F', label: 'Sprig ' + s + ', foot: Junior Warden' });
       for (i = p.side; i >= 1; i--) out.push({ id: 'S' + s + 'R' + i, label: 'Sprig ' + s + ', right ' + i });
     }
-    for (i = 1; i <= p.top; i++) out.push({ id: 'T' + i, label: 'Top table ' + i + (i === middle(p) ? ', centre: Master' : '') });
+    for (i = 1; i <= p.top; i++) out.push({ id: 'T' + i, label: 'Top table ' + i + (i === 1 ? ', end: Tyler' : i === middle(p) ? ', centre: Master' : i === middle(p) + 1 ? ': Immediate Past Master' : '') });
     return out;
   }
   function middle(p) { return Math.ceil(p.top / 2); }
@@ -518,8 +522,12 @@
       plan = data.plan || workOut({ top: 9, longest: 12, spare: 0, sprigs: 2, side: 1, officers: {}, seats: {} }, people.length);
       // Anyone no longer dining gives up their place
       Object.keys(plan.seats).forEach(function (s) { if (!person(plan.seats[s])) delete plan.seats[s]; });
-      plan.officers = plan.officers || { master: plan.seats['T' + middle(plan)], sw: plan.seats.S1F, jw: plan.seats['S' + plan.sprigs + 'F'] };
-      Object.keys(OFFICERS).forEach(function (r) { if (!person(plan.officers[r])) plan.officers[r] = ''; });
+      plan.officers = plan.officers || {};
+      Object.keys(OFFICERS).forEach(function (r) {
+        // A plan saved before this office had its own place: whoever is sitting there takes it
+        if (plan.officers[r] === undefined) plan.officers[r] = plan.seats[officerSeat(plan, r)];
+        if (!person(plan.officers[r])) plan.officers[r] = '';
+      });
       settle(plan);
       $('planStatus').textContent = ''; $('planBody').hidden = false; dirty = false; drawPlan();
     } catch (err) { $('planStatus').textContent = err.message; }
@@ -551,7 +559,7 @@
     $('planWarning').textContent = warn; $('planWarning').hidden = !warn;
 
     // The Master faces the room, so his right hand is on the left of the plan
-    for (i = 1; i <= plan.top; i++) html += seatHtml('T' + i, 'Top table ' + i, i === middle(plan) ? 'Master' : '');
+    for (i = 1; i <= plan.top; i++) { var office = OFFICERS[roleAt('T' + i)] || ''; html += seatHtml('T' + i, 'Top table ' + i + (office && ', ' + office), office); }
     html = '<div class="top-row" style="grid-template-columns:repeat(' + plan.top + ',minmax(0,1fr))">' + html + '</div><div class="table-top"><span>Master’s right</span><b>Top table</b><span>Master’s left</span></div><div class="sprigs">';
     for (s = 1; s <= plan.sprigs; s++) {
       var left = '', right = '';
@@ -644,10 +652,12 @@
 
   // Fills the empty places, sprigs first, keeping guests beside whoever invited them
   $('fillSeats').addEventListener('click', function () {
-    // The Master's and Wardens' places are left for the Secretary to fill
+    // The five officers' places are left for the Secretary to fill
     var order = places(plan).map(function (x) { return x.id; }).filter(function (id) { return !roleAt(id); }), hosts = {};
     people.forEach(function (x) { if (!seatOf(x.key)) (hosts[x.host] = hosts[x.host] || []).push(x); });
-    var nearest = function (id) { return id === 'S1F' ? order.indexOf('S1L' + plan.side) : id === officerSeat(plan, 'jw') ? order.indexOf('S' + plan.sprigs + 'L' + plan.side) : id === officerSeat(plan, 'master') ? order.indexOf('T' + (middle(plan) + 1)) : order.indexOf(id); };
+    // An officer's guest goes as near to them as possible. This is the ordinary place beside each officer.
+    var beside = { tyler: 'T2', master: 'T' + (middle(plan) - 1), ipm: 'T' + (middle(plan) + 2), sw: 'S1L' + plan.side, jw: 'S' + plan.sprigs + 'L' + plan.side };
+    var nearest = function (id) { return order.indexOf(id && roleAt(id) ? beside[roleAt(id)] : id); };
     var empty = function (id) { return !plan.seats[id]; };
     Object.keys(hosts).sort(function (a, b) { return hosts[b].length - hosts[a].length; }).forEach(function (host) {
       var group = hosts[host].sort(function (a, b) { return a.key.length - b.key.length; }), near = nearest(seatOf(host)), start = -1, spots;
@@ -658,11 +668,11 @@
     });
     held = null; planChanged();
     var left = people.filter(function (x) { return !seatOf(x.key); }).length;
-    if (left) say(left + (left === 1 ? ' person is' : ' people are') + ' still to seat. The empty places are for the Master and Wardens: choose who sits there.');
+    if (left) say(left + (left === 1 ? ' person is' : ' people are') + ' still to seat. The empty places with a title are for the officers: choose who sits there.');
   });
   $('emptySeats').addEventListener('click', async function () {
     if (!(await ask('Clear every place?', 'Everybody goes back on the “Still to seat” list. The tables stay as they are.', 'Clear places'))) return;
-    plan.seats = {}; plan.officers = { master: '', sw: '', jw: '' }; held = null; planChanged();
+    plan.seats = {}; readOfficers(); held = null; planChanged();
   });
 
   function box(id, low, high) { return Math.min(high, Math.max(low, Math.round(Number($(id).value)) || low)); }

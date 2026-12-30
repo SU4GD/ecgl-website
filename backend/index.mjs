@@ -271,7 +271,7 @@ async function savePlan({ meetingId, plan }) {
   const saved = {
     top: whole(plan?.top, 3, 25), longest: whole(plan?.longest, 1, 30), spare: whole(plan?.spare, 0, 50),
     sprigs: whole(plan?.sprigs, 2, 10), side: whole(plan?.side, 1, 30),
-    officers: Object.fromEntries(['master', 'sw', 'jw'].map((role) => [role, isPerson(plan?.officers?.[role]) ? plan.officers[role] : ''])),
+    officers: Object.fromEntries(['tyler', 'master', 'ipm', 'sw', 'jw'].map((role) => [role, isPerson(plan?.officers?.[role]) ? plan.officers[role] : ''])),
     seats: Object.fromEntries(seats)
   };
   await db(new PutCommand({ TableName: TableName(), Item: { ...planKey(meetingId), plan: saved } }));
