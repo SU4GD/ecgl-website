@@ -56,6 +56,33 @@ window.ECGL_SERVICE = (function () {
 
   /* ===== PREVIEW ===== */
   var PREVIEW_KEY = 'ecglAdminPreview2';
+  // 30 made-up replies, so the Secretary has a full room to try out: 25 dining (5 with a guest), 2 at the meeting only, 3 apologies
+  function madeUpReplies(menu) {
+    var people = ['W Bro|Albert Albatross', 'Bro|Billy Birdie', 'W Bro|Charlie Caddie', 'Bro|Derek Driver', 'W Bro|Eddie Eagle', 'Bro|Freddie Fairway', 'W Bro|Gordon Green', 'Bro|Harry Handicap', 'VW Bro|Ivan Iron', 'Bro|Jimmy Jigger',
+      'W Bro|Kenny Knickers', 'Bro|Larry Links', 'W Bro|Monty Mashie', 'Bro|Norman Niblick', 'W Bro|Oscar Overlap', 'Bro|Percy Putter', 'RW Bro|Quentin Quarter', 'Bro|Ronnie Rough', 'W Bro|Sidney Sandtrap', 'Bro|Terry Teepeg',
+      'W Bro|Vernon Vardon', 'Bro|Wally Wedge', 'W Bro|Archie Approach', 'Bro|Duncan Divot', 'Bro|Fergus Fourball', 'Bro|Bertie Bunker', 'W Bro|Hector Hook', 'Bro|Morris Mulligan', 'W Bro|Stanley Slice', 'Bro|Barney Bogey'];
+    var guests = { 2: 'Bro|Colin Clubhouse', 7: 'W Bro|Hugo Hazard', 12: '|Molly Marker', 16: 'W Bro|Rufus Rangefinder', 21: 'Bro|Winston Windmill' };
+    var needs = { 1: 'No nuts', 8: 'Vegetarian', 13: 'Gluten free', 19: 'No shellfish' }, sorry = { 27: 'Away with work', 28: 'On holiday', 29: '' };
+    function dish(course, n) { var list = menu[course] || []; return list.length ? list[n % list.length].name : ''; }
+    function meal(i) { return { starter: dish('starters', i), secondCourse: dish('secondCourse', i), main: dish('mains', i % 4 ? 0 : 1), dessert: dish('desserts', i + (i % 3 ? 0 : 1)) }; }
+    return people.map(function (p, i) {
+      var who = p.split('|'), eats = i < 25, comes = i < 27, g = guests[i] && guests[i].split('|');
+      return { id: 'r_madeup' + i, title: who[0], name: who[1], attendance: comes ? 'attending' : 'not-attending', dining: eats ? 'dining' : 'not-dining', apologies: comes ? '' : sorry[i],
+        memberMenu: eats ? meal(i) : null, dietary: needs[i] || '', paymentMethod: eats ? (i % 3 ? 'bank-transfer' : 'pay-on-day') : '',
+        guests: g ? [{ id: 'g_madeup' + i, title: g[0], name: g[1], menu: meal(i + 1), dietary: i === 12 ? 'Vegan' : '' }] : [] };
+    });
+  }
+  function nextMeeting(events) { return events.filter(function (e) { return e.type === 'meeting' && e.date >= todayKey(); }).sort(byDate)[0]; }
+  // Adds them once, beside any replies already tried out in this browser. Any that are deleted stay deleted
+  function addMadeUp(preview) {
+    var next = nextMeeting(preview.site.events);
+    if (!preview.madeUp && next && next.booking) {
+      preview.replies[next.id] = (preview.replies[next.id] || []).concat(madeUpReplies(next.booking.menu || {}));
+      if (preview.plans) delete preview.plans[next.id]; // drawn for fewer people
+      preview.madeUp = true;
+    }
+    return preview;
+  }
   function startingEvents() {
     return (window.ECGL_EVENTS || []).filter(function (e) { return e && e.date; }).map(function (e) {
       return Object.assign({}, e, { id: e.id || newId('ev') });
@@ -65,24 +92,24 @@ window.ECGL_SERVICE = (function () {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(PREVIEW_KEY)); } catch (e) { /* start afresh */ }
     if (saved && saved.site) {
-      // The preview used to start with made-up people. Take them out, with any table plan drawn for them
+      // Takes out an older set of made-up people, with any table plan drawn for them
       Object.keys(saved.replies).forEach(function (id) {
         var real = saved.replies[id].filter(function (r) { return !/^r_sample/.test(r.id); });
         if (real.length < saved.replies[id].length) { saved.replies[id] = real; if (saved.plans) delete saved.plans[id]; }
       });
-      return saved;
+      return addMadeUp(saved);
     }
-    var events = startingEvents(), next = events.filter(function (e) { return e.type === 'meeting' && e.date >= todayKey(); }).sort(byDate)[0];
+    var events = startingEvents(), next = nextMeeting(events);
     if (next) {
       next.booking = { open: true, closes: '', cost: 35, payment: 'Account name: SAMPLE\nSort code: 00-00-00\nAccount number: 00000000', menu: {
         starters: [{ name: 'Leek and potato soup', description: 'SAMPLE' }, { name: 'Smoked salmon', description: 'SAMPLE' }], secondCourse: [],
         mains: [{ name: 'Roast beef', description: 'SAMPLE' }, { name: 'Mushroom risotto', description: 'SAMPLE' }],
         desserts: [{ name: 'Apple crumble', description: 'SAMPLE' }, { name: 'Cheese and biscuits', description: 'SAMPLE' }] } };
     }
-    return {
+    return addMadeUp({
       site: { version: 1, events: events, documents: (window.ECGL_DOCUMENTS || []).map(function (d) { return Object.assign({ id: newId('doc') }, d); }) },
       replies: {}
-    };
+    });
   }
   async function previewCall(action, d) {
     // Read afresh every time, so the RSVP and admin pages can be open side by side.
