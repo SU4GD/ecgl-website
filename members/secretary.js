@@ -1,7 +1,7 @@
 /*
  * ECGL SECRETARY'S ADMIN PAGE (used by secretary.html)
  * Sections: 1 helpers, 2 where things are saved, 3 signing in, 4 meetings,
- *           5 RSVPs, 6 calendar, 7 documents, 8 start-up.
+ *           5 RSVPs, 6 table plan, 7 calendar, 8 documents, 9 start-up.
  */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
   var replies = [];
   var meetingId = '';       // the meeting chosen on the Meetings and RSVPs tabs
   var menu = null;          // the menu being edited on the Meetings tab
-  var dirty = false;        // unsaved changes on the Meetings tab
+  var dirty = false;        // unsaved changes: false, 'meeting' or 'plan'
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -93,17 +93,20 @@
   }
 
   // PREVIEW: keep everything in this browser only, so the page can be tried safely
-  var PREVIEW_KEY = 'ecglAdminPreview';
+  var PREVIEW_KEY = 'ecglAdminPreview2';
+  // Made-up people, so the preview has a full room to seat
   function sampleReplies(id) {
-    var food = function (s, m, d) { return { starter: s, secondCourse: '', main: m, dessert: d }; };
-    var r = {};
-    r[id] = [
-      { id: 'r_sample1', name: 'Sample Member One', attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food('Leek and potato soup', 'Roast beef', 'Apple crumble'), dietary: '', paymentMethod: 'bank-transfer', guests: [{ name: 'Sample Guest', menu: food('Smoked salmon', 'Mushroom risotto', 'Cheese and biscuits'), dietary: 'Vegetarian main' }] },
-      { id: 'r_sample2', name: 'Sample Member Two', attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food('Smoked salmon', 'Roast beef', 'Cheese and biscuits'), dietary: 'No nuts', paymentMethod: 'pay-on-day', guests: [] },
-      { id: 'r_sample3', name: 'Sample Member Three', attendance: 'attending', dining: 'not-dining', apologies: '', memberMenu: null, dietary: '', paymentMethod: '', guests: [] },
-      { id: 'r_sample4', name: 'Sample Member Four', attendance: 'not-attending', dining: 'not-dining', apologies: 'Away with work', memberMenu: null, dietary: '', paymentMethod: '', guests: [] }
-    ];
-    return r;
+    var names = ['Albert Albatross', 'Billy Birdie', 'Charlie Caddie', 'Derek Driver', 'Eddie Eagle', 'Freddie Fairway', 'Gordon Green', 'Harry Handicap', 'Ivan Iron', 'Jimmy Jigger', 'Kenny Knickers', 'Larry Links', 'Monty Mashie', 'Norman Niblick', 'Oscar Overlap', 'Percy Putter', 'Quentin Quarterswing', 'Ronnie Rough', 'Sidney Sandtrap', 'Terry Teepeg', 'Vernon Vardon-Grip', 'Wally Wedge'];
+    var food = function (i) { return { starter: i % 3 ? 'Leek and potato soup' : 'Smoked salmon', secondCourse: '', main: i % 4 ? 'Roast beef' : 'Mushroom risotto', dessert: i % 2 ? 'Apple crumble' : 'Cheese and biscuits' }; };
+    var needs = { 1: 'No nuts', 8: 'Vegetarian', 13: 'Gluten free' }, all = {};
+    all[id] = names.map(function (name, i) {
+      return { id: 'r_sample' + i, name: name, attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food(i), dietary: needs[i] || '', paymentMethod: i % 3 ? 'bank-transfer' : 'pay-on-day',
+        guests: i % 5 === 2 ? [{ id: 'g_sample' + i, name: name.split(' ')[0] + '’s Guest', menu: food(i + 1), dietary: '' }] : [] };
+    }).concat([
+      { id: 'r_sampleA', name: 'Bertie Bunker', attendance: 'attending', dining: 'not-dining', apologies: '', memberMenu: null, dietary: '', paymentMethod: '', guests: [] },
+      { id: 'r_sampleB', name: 'Morris Mulligan', attendance: 'not-attending', dining: 'not-dining', apologies: 'Away with work', memberMenu: null, dietary: '', paymentMethod: '', guests: [] }
+    ]);
+    return all;
   }
   function startingEvents() {
     return (window.ECGL_EVENTS || []).filter(function (e) { return e && e.date; }).map(function (e) {
@@ -129,6 +132,7 @@
   var preview = null;
   async function previewCall(action, d) {
     preview = preview || previewStore();
+    preview.plans = preview.plans || {};
     var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
     if (action === 'getSite') result = s;
     if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }
@@ -136,13 +140,14 @@
       s.documents.push(Object.assign({}, d.document, { file: 'documents/SAMPLE-delete-before-publication.pdf' })); s.version++; result = s;
     }
     if (action === 'deleteDocument') { s.documents = s.documents.filter(function (x) { return x.id !== d.id; }); s.version++; result = s; }
-    if (action === 'getReplies') result = { replies: list };
+    if (action === 'getReplies') result = { replies: list, plan: preview.plans[d.meetingId] || null };
+    if (action === 'savePlan') { preview.plans[d.meetingId] = d.plan; result = { plan: d.plan }; }
     if (action === 'saveReply') {
       preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.reply.id; }).concat(d.reply); result = { reply: d.reply };
     }
     if (action === 'deleteReply') preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.id; });
-    if (action === 'clearReplies') preview.replies[d.meetingId] = [];
-    Object.keys(preview.replies).forEach(function (id) { if (!s.events.some(function (e) { return e.id === id; })) delete preview.replies[id]; });
+    if (action === 'clearReplies') { preview.replies[d.meetingId] = []; delete preview.plans[d.meetingId]; }
+    Object.keys(preview.replies).forEach(function (id) { if (!s.events.some(function (e) { return e.id === id; })) { delete preview.replies[id]; delete preview.plans[id]; } });
     try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(preview)); } catch (e) { /* storage blocked: the preview still works until the page is closed */ }
     return JSON.parse(JSON.stringify(result));
   }
@@ -197,10 +202,11 @@
       $('panel-' + t.dataset.tab).hidden = !on;
     });
     if (name === 'rsvps') loadReplies();
+    if (name === 'plan') loadPlan();
   }
   async function okToLeave() {
     if (!dirty) return true;
-    var leave = await ask('Leave without saving?', 'You have changed this meeting but not saved it.', 'Leave without saving');
+    var leave = await ask('Leave without saving?', dirty === 'plan' ? 'You have changed the table plan but not saved it.' : 'You have changed this meeting but not saved it.', 'Leave without saving');
     if (leave) { dirty = false; drawMeeting(); }
     return leave;
   }
@@ -253,7 +259,7 @@
         '<button type="button" class="link" data-add="' + c.menu + '">+ Add ' + (c.menu === 'secondCourse' ? 'a second course' : 'a ' + c.one.toLowerCase()) + '</button></fieldset>';
     }).join('');
   }
-  function touched() { dirty = true; $('unsaved').hidden = false; }
+  function touched() { dirty = 'meeting'; $('unsaved').hidden = false; }
   $('meetingForm').addEventListener('input', function (e) {
     var d = e.target.dataset;
     if (d.field) menu[d.course][Number(d.index)][d.field] = e.target.value;
@@ -292,8 +298,13 @@
   });
   $('meetingPicker').addEventListener('change', async function () {
     var wanted = this.value;
-    if (await okToLeave()) { meetingId = wanted; drawMeeting(); $('rsvpPicker').value = wanted; } else this.value = meetingId;
+    if (await okToLeave()) choose(wanted); else this.value = meetingId;
   });
+  function choose(id) {
+    meetingId = id;
+    ['meetingPicker', 'rsvpPicker', 'planPicker'].forEach(function (p) { $(p).value = id; });
+    drawMeeting();
+  }
   $('addMeeting').addEventListener('click', async function () { if (await okToLeave()) openEvent(null, 'meeting'); });
 
   /* ===== 5. RSVPs ===== */
@@ -313,8 +324,8 @@
     var out = [];
     replies.forEach(function (r) {
       if (r.dining !== 'dining') return;
-      out.push({ name: r.name, menu: r.memberMenu || {}, dietary: r.dietary });
-      (r.guests || []).forEach(function (g) { out.push({ name: g.name + ' (guest of ' + r.name + ')', menu: g.menu || {}, dietary: g.dietary }); });
+      out.push({ key: r.id, host: r.id, name: r.name, menu: r.memberMenu || {}, dietary: r.dietary });
+      (r.guests || []).forEach(function (g) { out.push({ key: r.id + ':' + g.id, host: r.id, short: g.name, name: g.name + ' (guest of ' + r.name + ')', menu: g.menu || {}, dietary: g.dietary }); });
     });
     return out;
   }
@@ -350,7 +361,7 @@
     }).join('') : '<tr><td colspan="5" class="hint">No replies yet. Use “Add a reply” for anyone who tells you by phone or email.</td></tr>';
     $('clearReplies').hidden = !(replies.length && e.date < todayKey());
   }
-  $('rsvpPicker').addEventListener('change', function () { meetingId = this.value; $('meetingPicker').value = meetingId; drawMeeting(); loadReplies(); });
+  $('rsvpPicker').addEventListener('change', function () { choose(this.value); loadReplies(); });
   $('refreshReplies').addEventListener('click', loadReplies);
   $('printReplies').addEventListener('click', function () { window.print(); });
   $('clearReplies').addEventListener('click', async function () {
@@ -398,8 +409,8 @@
     $('addGuest').hidden = guestList.length >= 10;
   }
   function readGuests() {
-    guestList = Array.from($('guestList').querySelectorAll('[data-guest]')).map(function (box) {
-      return { name: box.querySelector('[data-gname]').value.trim(), menu: readSelects(box, 'gpick'), dietary: box.querySelector('[data-gdiet]').value.trim() };
+    guestList = Array.from($('guestList').querySelectorAll('[data-guest]')).map(function (box, i) {
+      return { id: guestList[i].id, name: box.querySelector('[data-gname]').value.trim(), menu: readSelects(box, 'gpick'), dietary: box.querySelector('[data-gdiet]').value.trim() };
     });
   }
   function replySections() {
@@ -416,7 +427,7 @@
   }
   $('addReply').addEventListener('click', function () { openReply(null); });
   document.querySelectorAll('input[name="kind"]').forEach(function (x) { x.addEventListener('change', replySections); });
-  $('addGuest').addEventListener('click', function () { readGuests(); guestList.push({ name: '', menu: {}, dietary: '' }); drawGuests(); var n = $('guestList').querySelectorAll('[data-gname]'); n[n.length - 1].focus(); });
+  $('addGuest').addEventListener('click', function () { readGuests(); guestList.push({ id: newId('g'), name: '', menu: {}, dietary: '' }); drawGuests(); var n = $('guestList').querySelectorAll('[data-gname]'); n[n.length - 1].focus(); });
   $('guestList').addEventListener('click', function (e) { if (!e.target.dataset.drop) return; readGuests(); guestList.splice(Number(e.target.dataset.drop), 1); drawGuests(); });
   $('replyRows').addEventListener('click', async function (e) {
     var id = e.target.dataset.edit || e.target.dataset.delete, r = replies.find(function (x) { return x.id === id; }); if (!r) return;
@@ -441,7 +452,191 @@
     });
   });
 
-  /* ===== 6. CALENDAR ===== */
+  /* ===== 6. TABLE PLAN =====
+   * Places are named T1, T2... along the top table, and S1L1, S1R1, S1F for
+   * sprig 1: left place 1, right place 1, and the foot. plan.seats says who is in each.
+   */
+  var PER_TABLE = 3;     // people down each side of one 6ft table
+  var TABLE_FEET = 6;
+  var plan = null, people = [], held = null; // held: the person picked up, waiting for a place
+
+  function capacity(p) { return p.top + p.sprigs * (p.side * 2 + (p.foot ? 1 : 0)); }
+  // Always at least two sprigs. Adds another only when they would be longer than the limit.
+  function workOut(p, diners) {
+    var need = Math.max(0, diners + p.spare - p.top), foot = p.foot ? 1 : 0;
+    for (var n = 2; n <= 10; n++) {
+      var side = Math.max(1, Math.ceil((need / n - foot) / 2));
+      if (side <= p.longest || n === 10) return Object.assign({}, p, { sprigs: n, side: Math.min(side, 30) });
+    }
+  }
+  function places(p) {
+    var out = [], i, s;
+    for (s = 1; s <= p.sprigs; s++) {
+      for (i = 1; i <= p.side; i++) out.push({ id: 'S' + s + 'L' + i, label: 'Sprig ' + s + ', left ' + i });
+      if (p.foot) out.push({ id: 'S' + s + 'F', label: 'Sprig ' + s + ', foot' });
+      for (i = p.side; i >= 1; i--) out.push({ id: 'S' + s + 'R' + i, label: 'Sprig ' + s + ', right ' + i });
+    }
+    for (i = 1; i <= p.top; i++) out.push({ id: 'T' + i, label: 'Top table ' + i + (i === middle(p) ? ', centre' : '') });
+    return out;
+  }
+  function middle(p) { return Math.ceil(p.top / 2); }
+  function person(key) { return people.find(function (x) { return x.key === key; }); }
+  function seatOf(key) { return Object.keys(plan.seats).find(function (id) { return plan.seats[id] === key; }); }
+  function tables(n) { return Math.ceil(n / PER_TABLE); }
+
+  async function loadPlan() {
+    var id = meetingId; held = null; plan = null; $('planBody').hidden = true;
+    if (!id) { $('planStatus').textContent = 'Add a Lodge meeting to the calendar first.'; return; }
+    $('planStatus').textContent = 'Loading the plan…';
+    try {
+      var data = await call('getReplies', { meetingId: id });
+      if (id !== meetingId) return;
+      replies = data.replies; people = diners().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      plan = data.plan || workOut({ top: 9, longest: 12, spare: 0, foot: false, sprigs: 2, side: 1, seats: {} }, people.length);
+      // Anyone no longer dining gives up their place
+      Object.keys(plan.seats).forEach(function (s) { if (!person(plan.seats[s])) delete plan.seats[s]; });
+      $('planStatus').textContent = ''; $('planBody').hidden = false; dirty = false; drawPlan();
+    } catch (err) { $('planStatus').textContent = err.message; }
+  }
+  function planChanged() { dirty = 'plan'; drawPlan(); }
+
+  // Changes the tables, and tells the Secretary if anybody lost their place
+  function resize(next) {
+    var ids = places(next).map(function (x) { return x.id; }), lost = 0;
+    Object.keys(next.seats).forEach(function (s) { if (ids.indexOf(s) < 0) { delete next.seats[s]; lost++; } });
+    plan = next; planChanged();
+    if (lost) say(lost + (lost === 1 ? ' person needs' : ' people need') + ' a new place, because theirs was removed.');
+  }
+
+  function seatHtml(id, label, tag) {
+    var who = person(plan.seats[id]), on = who && held === who.key;
+    return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + '" data-seat="' + id + '"' + (who ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
+      (tag ? '<small>' + tag + '</small>' : '') + (who ? esc(who.short || who.name) + (who.dietary ? ' <i title="' + esc(who.dietary) + '">*</i>' : '') : '<span class="free">' + (tag ? '' : id.replace(/^S\d+/, '')) + '</span>') + '</button>';
+  }
+  function drawPlan() {
+    var focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.seat : '';
+    var e = current(), n = people.length, room = capacity(plan), i, s, html = '';
+    $('pTop').value = plan.top; $('pLongest').value = plan.longest; $('pSpare').value = plan.spare; $('pFoot').checked = plan.foot; $('pSprigs').value = plan.sprigs; $('pSide').value = plan.side;
+    var need = tables(plan.side);
+    $('planSummary').innerHTML = '<b>' + plan.sprigs + ' sprigs, each with ' + plan.side + (plan.side === 1 ? ' place' : ' places') + ' a side.</b> Each sprig is ' + need + (need === 1 ? ' table' : ' tables') + ' long (' + need * TABLE_FEET + ' ft). ' +
+      'The top table is ' + tables(plan.top) + ' tables wide (' + tables(plan.top) * TABLE_FEET + ' ft). That is ' + (need * plan.sprigs + tables(plan.top)) + ' six-foot tables in all, with ' + room + ' places for ' + n + (n === 1 ? ' diner.' : ' diners.');
+    var warn = '';
+    if (room < n) warn = 'There are ' + (n - room) + ' more diners than places. Press “Work out the tables” to make room.';
+    else if (plan.top < 1 + 4 * (plan.sprigs - 1)) warn = plan.sprigs + ' sprigs will be a squeeze on a top table for ' + plan.top + '. About ' + (1 + 4 * (plan.sprigs - 1)) + ' places leaves room for chairs between them.';
+    $('planWarning').textContent = warn; $('planWarning').hidden = !warn;
+
+    // The Master faces the room, so his right hand is on the left of the plan
+    for (i = 1; i <= plan.top; i++) html += seatHtml('T' + i, 'Top table ' + i, i === middle(plan) ? 'Master' : '');
+    html = '<div class="top-row" style="grid-template-columns:repeat(' + plan.top + ',minmax(0,1fr))">' + html + '</div><div class="table-top"><span>Master’s right</span><b>Top table</b><span>Master’s left</span></div><div class="sprigs">';
+    for (s = 1; s <= plan.sprigs; s++) {
+      var left = '', right = '';
+      for (i = 1; i <= plan.side; i++) { left += seatHtml('S' + s + 'L' + i, 'Sprig ' + s + ', left ' + i); right += seatHtml('S' + s + 'R' + i, 'Sprig ' + s + ', right ' + i); }
+      html += '<div class="sprig" role="group" aria-label="Sprig ' + s + '"><div class="side">' + left + '</div><div class="table-side"><b>Sprig ' + s + '</b></div><div class="side">' + right + '</div>' + (plan.foot ? '<div class="foot">' + seatHtml('S' + s + 'F', 'Sprig ' + s + ', foot', 'Foot') + '</div>' : '') + '</div>';
+    }
+    $('room').innerHTML = html + '</div>';
+    $('room').style.setProperty('--room', Math.max(plan.top * 88, plan.sprigs * 262) + 'px');
+    $('planHeading').textContent = e.title + ', ' + longDate(e.date);
+
+    var waiting = people.filter(function (x) { return !seatOf(x.key); }), find = $('planFind').value.trim().toLowerCase();
+    var shown = waiting.filter(function (x) { return x.name.toLowerCase().indexOf(find) >= 0; });
+    $('waitingTitle').textContent = waiting.length ? 'Still to seat (' + waiting.length + ')' : 'Still to seat';
+    $('waiting').innerHTML = shown.length ? shown.map(function (x) {
+      return '<li><button type="button" class="person' + (held === x.key ? ' held' : '') + '" draggable="true" data-person="' + esc(x.key) + '" aria-pressed="' + (held === x.key) + '">' + esc(x.name) + (x.dietary ? '<small>' + esc(x.dietary) + '</small>' : '') + '</button></li>';
+    }).join('') : '<li class="hint">' + (!n ? 'Nobody is down to dine yet. Add replies on the RSVPs tab.' : waiting.length ? 'No match.' : 'Everybody has a place.') + '</li>';
+    $('fillSeats').disabled = !waiting.length; $('emptySeats').disabled = waiting.length === n;
+
+    var who = held && person(held);
+    $('heldText').textContent = who ? 'Now choose a place for ' + who.name + '.' : 'Choose a name, then a place. To move someone, choose them on the plan, then their new place. You can also drag.';
+    $('unseat').hidden = !(who && seatOf(held)); $('letGo').hidden = !who;
+    $('planUnsaved').hidden = dirty !== 'plan';
+
+    $('seatList').innerHTML = places(plan).filter(function (x) { return plan.seats[x.id]; }).sort(function (a, b) { return (b.id[0] === 'T') - (a.id[0] === 'T'); }).map(function (x) {
+      var p = person(plan.seats[x.id]);
+      return '<tr><th scope="row">' + esc(x.label) + '</th><td>' + esc(p.name) + '</td><td>' + esc(menuWords(p.menu)) + '</td><td>' + esc(p.dietary) + '</td></tr>';
+    }).join('');
+    if (focused) { var again = $('room').querySelector('[data-seat="' + focused + '"]'); if (again) again.focus({ preventScroll: true }); }
+  }
+
+  // Puts someone in a place. If it is taken, the two swap.
+  function seat(key, id) {
+    var from = seatOf(key), other = plan.seats[id];
+    if (from === id) { held = null; return drawPlan(); }
+    if (from) delete plan.seats[from];
+    if (other && from) plan.seats[from] = other;
+    plan.seats[id] = key; held = null; planChanged();
+    if (other && !from) say(person(other).name + ' is back on the “Still to seat” list.');
+  }
+  $('room').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-seat]'); if (!b) return;
+    if (held) return seat(held, b.dataset.seat);
+    if (plan.seats[b.dataset.seat]) { held = plan.seats[b.dataset.seat]; drawPlan(); }
+  });
+  $('waiting').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-person]'); if (!b) return;
+    held = held === b.dataset.person ? null : b.dataset.person; drawPlan();
+    var again = Array.from($('waiting').querySelectorAll('[data-person]')).find(function (x) { return x.dataset.person === b.dataset.person; }); if (again) again.focus({ preventScroll: true });
+  });
+  $('planFind').addEventListener('input', function () { drawPlan(); });
+  $('letGo').addEventListener('click', function () { held = null; drawPlan(); });
+  $('unseat').addEventListener('click', function () { delete plan.seats[seatOf(held)]; held = null; planChanged(); });
+
+  // Dragging with a mouse. Clicking does the same job, and is what phones use.
+  var dragged = null;
+  $('planBody').addEventListener('dragstart', function (e) {
+    var b = e.target.closest('[data-person],[data-seat]'); if (!b) return;
+    dragged = b.dataset.person || plan.seats[b.dataset.seat]; e.dataTransfer.setData('text/plain', dragged); e.dataTransfer.effectAllowed = 'move';
+  });
+  $('planBody').addEventListener('dragover', function (e) { if (dragged && e.target.closest('[data-seat],#waitingBox')) e.preventDefault(); });
+  $('planBody').addEventListener('drop', function (e) {
+    var b = e.target.closest('[data-seat]'), key = dragged; if (!key) return;
+    e.preventDefault(); dragged = null;
+    if (b) return seat(key, b.dataset.seat);
+    if (e.target.closest('#waitingBox') && seatOf(key)) { delete plan.seats[seatOf(key)]; held = null; planChanged(); }
+  });
+  $('planBody').addEventListener('dragend', function () { dragged = null; });
+
+  // Fills the empty places, sprigs first, keeping guests beside whoever invited them
+  $('fillSeats').addEventListener('click', function () {
+    var order = places(plan).map(function (x) { return x.id; }), hosts = {};
+    // The Master's place is filled last, so it is not given to just anybody
+    order.push(order.splice(order.indexOf('T' + middle(plan)), 1)[0]);
+    people.forEach(function (x) { if (!seatOf(x.key)) (hosts[x.host] = hosts[x.host] || []).push(x); });
+    var empty = function (id) { return !plan.seats[id]; };
+    Object.keys(hosts).sort(function (a, b) { return hosts[b].length - hosts[a].length; }).forEach(function (host) {
+      var group = hosts[host].sort(function (a, b) { return a.key.length - b.key.length; }), near = order.indexOf(seatOf(host)), start = -1, spots;
+      if (near < 0) start = order.findIndex(function (_, i) { var run = order.slice(i, i + group.length); return run.length === group.length && run.every(empty); });
+      if (start >= 0) spots = order.slice(start);
+      else spots = order.filter(empty).sort(function (a, b) { return near < 0 ? 0 : Math.abs(order.indexOf(a) - near) - Math.abs(order.indexOf(b) - near); });
+      group.forEach(function (x, i) { if (spots[i]) plan.seats[spots[i]] = x.key; });
+    });
+    held = null; planChanged();
+  });
+  $('emptySeats').addEventListener('click', async function () {
+    if (!(await ask('Clear every place?', 'Everybody goes back on the “Still to seat” list. The tables stay as they are.', 'Clear places'))) return;
+    plan.seats = {}; held = null; planChanged();
+  });
+
+  function box(id, low, high) { return Math.min(high, Math.max(low, Math.round(Number($(id).value)) || low)); }
+  $('planForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    resize(workOut(Object.assign({}, plan, { top: box('pTop', 3, 25), longest: box('pLongest', 1, 30), spare: box('pSpare', 0, 50), foot: $('pFoot').checked }), people.length));
+  });
+  // Adjusting by hand, without working it out again
+  ['pSprigs', 'pSide'].forEach(function (id) {
+    $(id).addEventListener('change', function () { resize(Object.assign({}, plan, { sprigs: box('pSprigs', 2, 10), side: box('pSide', 1, 30) })); });
+  });
+  $('savePlan').addEventListener('click', function () {
+    busy(this, 'Saving…', async function () {
+      try { await call('savePlan', { meetingId: meetingId, plan: plan }); dirty = false; drawPlan(); say('Table plan saved.'); } catch (err) { say(err.message, true); }
+    });
+  });
+  $('printPlan').addEventListener('click', function () { window.print(); });
+  $('planPicker').addEventListener('change', async function () {
+    var wanted = this.value;
+    if (await okToLeave()) { choose(wanted); loadPlan(); } else this.value = meetingId;
+  });
+
+  /* ===== 7. CALENDAR ===== */
   function drawCalendar() {
     var past = $('showPast').checked, today = todayKey();
     var list = site.events.filter(function (e) { return past || e.date >= today; }).sort(byDate);
@@ -482,7 +677,7 @@
     try { await saveEvents(site.events.filter(function (x) { return x.id !== id; })); say('Event deleted.'); } catch (err) { say(err.message, true); }
   });
 
-  /* ===== 7. DOCUMENTS ===== */
+  /* ===== 8. DOCUMENTS ===== */
   function drawDocuments() {
     var list = site.documents.slice().sort(function (a, b) { return -byDate(a, b); });
     $('documentRows').innerHTML = list.length ? list.map(function (d) {
@@ -526,9 +721,9 @@
     try { site = await call('deleteDocument', { version: site.version, id: id }); drawDocuments(); say('Document deleted.'); } catch (err) { say(err.message, true); }
   });
 
-  /* ===== 8. START-UP ===== */
+  /* ===== 9. START-UP ===== */
   document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
-  function drawAll() { fillPicker($('meetingPicker')); fillPicker($('rsvpPicker')); drawMeeting(); drawCalendar(); drawDocuments(); }
+  function drawAll() { fillPicker($('meetingPicker')); fillPicker($('rsvpPicker')); fillPicker($('planPicker')); drawMeeting(); drawCalendar(); drawDocuments(); }
   async function start() {
     try {
       site = await call('getSite', {});

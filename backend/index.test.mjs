@@ -15,7 +15,7 @@ const meeting = { id: 'ev_1', date: '2027-04-07', title: 'Installation', type: '
 const live = () => files.get('members/live/site-data.js').body.toString();
 
 test('nothing works without signing in, or with a tampered or old pass', async () => {
-  for (const a of ['getSite', 'saveEvents', 'startUpload', 'finishUpload', 'deleteDocument', 'getReplies', 'saveReply', 'deleteReply', 'clearReplies']) assert.equal((await call(a)).status, 401, a);
+  for (const a of ['getSite', 'saveEvents', 'startUpload', 'finishUpload', 'deleteDocument', 'getReplies', 'saveReply', 'deleteReply', 'savePlan', 'clearReplies']) assert.equal((await call(a)).status, 401, a);
   const t = await signIn(), [r, e, s] = t.split('.');
   assert.equal((await call('getSite', {}, t)).status, 200);
   assert.equal((await call('getSite', {}, `${r}.${Number(e) + 1}.${s}`)).status, 401);
@@ -46,7 +46,11 @@ test('replies are private, and go when their meeting goes', async () => {
   await call('saveReply', { meetingId: 'ev_1', reply: { ...reply, attendance: 'not-attending' } }, t);
   const after = (await call('getReplies', { meetingId: 'ev_1' }, t)).replies; assert.equal(after.length, 1); assert.equal(after[0].dietary, '');
   assert.equal((await call('saveReply', { meetingId: 'ev_nope', reply: { name: 'X' } }, t)).status, 404);
-  const s = await call('saveEvents', { version: 1, events: [] }, t); assert.equal(s.version, 2); assert.ok(!live().includes('Private Person'));
+  // Table plan: kept, tidied, never shown to members, and not mistaken for a reply
+  const { plan } = await call('savePlan', { meetingId: 'ev_1', plan: { top: 9, longest: 12, spare: 0, sprigs: 1, side: 4, seats: { T5: reply.id, S1L1: `${reply.id}:${reply.guests[0].id}`, 'bad seat': 'x', T6: '<b>' } } }, t);
+  assert.equal(plan.sprigs, 2); assert.deepEqual(Object.keys(plan.seats), ['T5', 'S1L1']);
+  const both = await call('getReplies', { meetingId: 'ev_1' }, t); assert.equal(both.replies.length, 1); assert.deepEqual(both.plan, plan);
+  const s = await call('saveEvents', { version: 1, events: [] }, t); assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).plan, null); assert.equal(s.version, 2); assert.ok(!live().includes('Private Person'));
   assert.equal((await call('getReplies', { meetingId: 'ev_1' }, t)).replies.length, 0);
 });
 test('PDFs are checked, listed and deleted', async () => {

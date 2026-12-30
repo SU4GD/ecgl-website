@@ -4,7 +4,7 @@
  *
  * The admin page sends one kind of request: a POST containing { action: '...', ... }.
  * What it keeps, and where:
- *   - DynamoDB table (private): the calendar, the document list, and every reply.
+ *   - DynamoDB table (private): the calendar, the document list, every reply, and the table plans.
  *   - Website bucket: the PDFs, and members/live/site-data.js, which the members'
  *     dashboard and calendar read. Replies are NEVER written to the website bucket.
  */
@@ -89,7 +89,7 @@ function cleanReply(r) {
     paymentMethod: dining && ['bank-transfer', 'pay-on-day'].includes(r.paymentMethod) ? r.paymentMethod : '',
     guests: dining ? list(r.guests).slice(0, 10).map((g) => {
       if (!text(g?.name)) throw new Problem(400, 'Every guest needs a name.');
-      return { name: text(g.name, 120), menu: cleanMenu(g.menu), dietary: text(g.dietary, 300) };
+      return { id: isId(g.id) ? g.id : newId('g'), name: text(g.name, 120), menu: cleanMenu(g.menu), dietary: text(g.dietary, 300) };
     }) : []
   };
 }
@@ -232,11 +232,12 @@ async function getReplies({ meetingId }) {
   const replies = [];
   let ExclusiveStartKey;
   do {
-    const page = await db(new QueryCommand({ TableName: TableName(), KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': `MEETING#${meetingId}` }, ExclusiveStartKey }));
+    const page = await db(new QueryCommand({ TableName: TableName(), KeyConditionExpression: 'pk = :pk AND begins_with(sk, :sk)', ExpressionAttributeValues: { ':pk': `MEETING#${meetingId}`, ':sk': 'REPLY#' }, ExclusiveStartKey }));
     replies.push(...(page.Items || []).map(({ pk, sk, ...reply }) => reply));
     ExclusiveStartKey = page.LastEvaluatedKey;
   } while (ExclusiveStartKey);
-  return { replies };
+  const saved = await db(new GetCommand({ TableName: TableName(), Key: planKey(meetingId) }));
+  return { replies, plan: saved.Item?.plan || null };
 }
 
 async function saveReply({ meetingId, reply }) {
@@ -255,14 +256,34 @@ async function deleteReply({ meetingId, id }) {
   return {};
 }
 
+/* ---------- Table plan for the festive board ---------- */
+const planKey = (meetingId) => ({ pk: `MEETING#${meetingId}`, sk: 'PLAN' });
+const whole = (value, low, high) => Math.min(high, Math.max(low, Math.round(Number(value)) || low));
+
+// Holds references to replies, not names, so a corrected name shows on the plan straight away
+async function savePlan({ meetingId, plan }) {
+  needMeeting(meetingId);
+  const site = await getSite();
+  if (!site.events.some((e) => e.id === meetingId && e.type === 'meeting')) throw new Problem(404, 'That meeting is no longer in the calendar.');
+  const seats = Object.entries(plan?.seats || {}).slice(0, 700)
+    .filter(([seat, who]) => /^(T\d{1,2}|S\d{1,2}[LR]\d{1,2}|S\d{1,2}F)$/.test(seat) && /^[a-z0-9_-]{3,60}(:[a-z0-9_-]{1,60})?$/i.test(who));
+  const saved = {
+    top: whole(plan?.top, 3, 25), longest: whole(plan?.longest, 1, 30), spare: whole(plan?.spare, 0, 50),
+    sprigs: whole(plan?.sprigs, 2, 10), side: whole(plan?.side, 1, 30), foot: plan?.foot === true, seats: Object.fromEntries(seats)
+  };
+  await db(new PutCommand({ TableName: TableName(), Item: { ...planKey(meetingId), plan: saved } }));
+  return { plan: saved };
+}
+
 async function clearReplies({ meetingId }) {
   const { replies } = await getReplies({ meetingId });
   for (const reply of replies) await db(new DeleteCommand({ TableName: TableName(), Key: replyKey(meetingId, reply.id) }));
+  await db(new DeleteCommand({ TableName: TableName(), Key: planKey(meetingId) }));
   return { deleted: replies.length };
 }
 
 /* ---------- Front door ---------- */
-const actions = { getSite, saveEvents, startUpload, finishUpload, deleteDocument, getReplies, saveReply, deleteReply, clearReplies };
+const actions = { getSite, saveEvents, startUpload, finishUpload, deleteDocument, getReplies, saveReply, deleteReply, savePlan, clearReplies };
 
 function respond(statusCode, body) {
   return {

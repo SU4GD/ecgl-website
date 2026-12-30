@@ -13,7 +13,7 @@ if (window.ECGL_ADMIN_API) {
   document.write('<script src="live/site-data.js"><\/script>');
 } else {
   try {
-    var ecglPreview = JSON.parse(localStorage.getItem('ecglAdminPreview') || 'null');
+    var ecglPreview = JSON.parse(localStorage.getItem('ecglAdminPreview2') || 'null');
     if (ecglPreview && ecglPreview.site) {
       window.ECGL_EVENTS = ecglPreview.site.events;
       window.ECGL_DOCUMENTS = ecglPreview.site.documents;

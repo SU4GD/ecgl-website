@@ -9,7 +9,7 @@ export function install({ uploadBase = 'https://upload.example/' } = {}) {
       case 'GetCommand': return { Item: structuredClone(table.get(key(i.Key))) };
       case 'DeleteCommand': table.delete(key(i.Key)); return {};
       case 'UpdateCommand': { const r = table.get(key(i.Key)); r.fails += 1; r.resetAt = i.ExpressionAttributeValues[':r']; return {}; }
-      case 'QueryCommand': return { Items: [...table.values()].filter((x) => x.pk === i.ExpressionAttributeValues[':pk']).map((x) => structuredClone(x)) };
+      case 'QueryCommand': return { Items: [...table.values()].filter((x) => x.pk === i.ExpressionAttributeValues[':pk'] && x.sk.startsWith(i.ExpressionAttributeValues[':sk'])).map((x) => structuredClone(x)) };
       case 'PutCommand': {
         const old = table.get(key(i.Item));
         const bad = i.ConditionExpression === 'attribute_not_exists(pk)' ? old : i.ConditionExpression && old?.version !== i.ExpressionAttributeValues[':v'];
