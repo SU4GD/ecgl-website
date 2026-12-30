@@ -278,6 +278,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .dash-arrow{position:absolute;right:1.3rem;top:50%;width:20px;height:20px;margin-top:-10px;color:var(--fairway);transition:transform .2s}
 .dash-card:hover .dash-arrow{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){.dash-arrow,.dash-card{transition:none}}
+.dash-admin{margin-top:2.2rem}
 </style>
 </head>
 <body>
@@ -372,6 +373,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
         <svg class="dash-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       </a>
     </div>
+    <p class="dash-admin"><a href="secretary.html" class="textlink">Secretary's admin</a></p>
   </div>
 </section>
 
@@ -435,6 +437,7 @@ document.getElementById('year').textContent=new Date().getFullYear();
 })();
 </script>
 <script src="events.js"></script>
+<script src="live-data.js"></script>
 <script>
 // Shows the next Lodge meeting from events.js (the same list the calendar uses).
 // The Meeting RSVP button always stays available: the RSVP page itself says
