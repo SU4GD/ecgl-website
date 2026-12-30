@@ -536,7 +536,7 @@
   function seatHtml(id, label, tag) {
     var who = person(plan.seats[id]), fixed = roleAt(id), on = who && held === who.key;
     return '<button type="button" class="seat' + (who ? ' taken' : '') + (on ? ' held' : '') + (fixed ? ' fixed' : '') + '" data-seat="' + id + '"' + (who ? ' draggable="true"' : '') + ' aria-label="' + esc(label + ': ' + (who ? who.name : 'empty')) + '">' +
-      (tag ? '<small>' + tag + '</small>' : '') + (who ? esc(who.short || who.name) + (who.dietary ? ' <i title="' + esc(who.dietary) + '">*</i>' : '') : '<span class="free">' + (tag ? '' : id.replace(/^S\d+/, '')) + '</span>') + '</button>';
+      (tag ? '<small>' + tag + '</small>' : '') + (who ? esc(who.short || who.name) + (who.dietary ? '&nbsp;<i title="' + esc(who.dietary) + '">*</i>' : '') : '<span class="free">' + (tag ? '' : id.replace(/^S\d+/, '')) + '</span>') + '</button>';
   }
   function drawPlan() {
     var focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.seat : '';
@@ -560,7 +560,17 @@
     }
     $('room').innerHTML = html + '</div>';
     $('room').style.setProperty('--room', Math.max(plan.top * 88, plan.sprigs * 262) + 'px');
-    $('listHeading').textContent = $('planHeading').textContent = e.title + ', ' + longDate(e.date);
+    $('planHeading').textContent = e.title + ', ' + longDate(e.date);
+    document.querySelectorAll('.print-title').forEach(function (x) { x.textContent = e.title; });
+    document.querySelectorAll('.print-when').forEach(function (x) { x.textContent = longDate(e.date); });
+
+    // On paper: how tall each place is, and how big its name is, so any plan fills one page without spilling over.
+    // Measured in millimetres on A4. A3 is the same page enlarged.
+    var fit = function (wide, tall) { return Math.max(1.6, Math.min(5, tall * 0.44, wide * 0.125)).toFixed(2); };
+    var row = Math.min(18, 91 / plan.side - 1), seatWide = (Math.min(100, (277 - 5 * (plan.sprigs - 1)) / plan.sprigs) - 9.4) / 2;
+    $('room').style.setProperty('--row', row.toFixed(2));
+    $('room').style.setProperty('--sideType', fit(seatWide, row));
+    $('room').style.setProperty('--topType', Math.min(4.4, fit(277 / plan.top - 1.2, 15)));
 
     Object.keys(OFFICERS).forEach(function (r) {
       $('o_' + r).innerHTML = '<option value="">Not chosen</option>' + people.map(function (x) { return '<option value="' + esc(x.key) + '"' + (plan.officers[r] === x.key ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
@@ -670,11 +680,13 @@
     });
   });
   $('printPlan').addEventListener('click', function () { $('printDialog').showModal(); });
+  // The plan suits A3. The list alone is for handing over, so it starts on A4. Either can be changed.
+  $('printForm').addEventListener('change', function (e) { if (e.target.name === 'what') this.elements.paper.value = e.target.value === 'list' ? 'A4' : 'A3'; });
   $('printForm').addEventListener('submit', function (e) {
     e.preventDefault(); $('printDialog').close();
-    var what = this.elements.what.value;
+    var what = this.elements.what.value, paper = this.elements.paper.value;
     document.body.dataset.print = what; // the page's print styles read this
-    $('paper').textContent = '@page{size:A4 ' + (what === 'list' ? 'portrait' : 'landscape') + ';margin:10mm}';
+    $('paper').textContent = '@page{size:' + paper + ' ' + (what === 'list' ? 'portrait' : 'landscape') + ';margin:' + (paper === 'A3' ? 14 : 10) + 'mm}:root{--u:' + (paper === 'A3' ? 1.414 : 1) + 'mm}';
     window.print();
   });
   window.addEventListener('afterprint', function () { $('paper').textContent = ''; });
