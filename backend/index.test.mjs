@@ -110,7 +110,7 @@ test('members can reply, and open or change a reply with its code, and nothing e
   const window = {}; new Function('window', live())(window); const pass = await passFrom(MEMBER); assert.ok(!live().includes('PASS'));
   assert.equal(window.ECGL_EVENTS[0].booking.payment, 'Bank details');
   const pick = { starter: 'Soup', main: 'Beef' };
-  const mine = { title: 'WBro', name: 'Kenny Knickers', attendance: 'attending', dining: 'dining', memberMenu: pick, dietary: 'No nuts', paymentMethod: 'bank-transfer', guests: [{ title: 'RWBro', name: 'A Guest', menu: { starter: 'Soup', main: 'Fish' } }] };
+  const mine = { title: 'W Bro', name: 'Kenny Knickers', attendance: 'attending', dining: 'dining', memberMenu: pick, dietary: 'No nuts', paymentMethod: 'bank-transfer', guests: [{ title: 'RW Bro', name: 'A Guest', menu: { starter: 'Soup', main: 'Fish' } }] };
   const send = (reply, code, id = 'ev_m', p = pass) => call('sendReply', { meetingId: id, reply, code }, p);
   // The pass opens the two member actions only, and is needed for both
   assert.equal((await send(mine, '', 'ev_m', '')).status, 401); for (const a of ['myReply', 'openReply']) assert.equal((await call(a, { meetingId: 'ev_m' })).status, 401);
@@ -120,9 +120,9 @@ test('members can reply, and open or change a reply with its code, and nothing e
   assert.equal((await send({ ...mine, memberMenu: { main: 'Beef' } })).status, 400);
   assert.equal((await send({ ...mine, guests: [{ name: 'A Guest', menu: {} }] })).status, 400);
   assert.equal((await send({ ...mine, paymentMethod: '' })).status, 400);
-  assert.equal((await send({ ...mine, guests: Array(11).fill(mine.guests[0]) })).status, 400);
+  assert.equal((await send({ ...mine, guests: Array(7).fill(mine.guests[0]) })).status, 400);
   assert.equal((await send(mine, '', 'ev_none')).status, 422);
-  const { reply, status } = await send(mine), { code } = reply; assert.equal(status, 200); assert.equal(reply.title, 'WBro'); assert.equal(reply.guests[0].title, 'RWBro'); assert.equal((await call('openReply', { meetingId: 'ev_m', name: 'W. Bro. Kenny Knickers', code: reply.code }, pass)).status, 200); assert.match(code, /^[B-Z2-9]{3}-[B-Z2-9]{3}$/);
+  const { reply, status } = await send(mine), { code } = reply; assert.equal(status, 200); assert.equal(reply.title, 'W Bro'); assert.equal(reply.guests[0].title, 'RW Bro'); assert.equal((await call('openReply', { meetingId: 'ev_m', name: 'W. Bro. Kenny Knickers', code: reply.code }, pass)).status, 200); assert.match(code, /^[B-Z2-9]{3}-[B-Z2-9]{3}$/);
   // Nobody can read, change or repeat somebody else's reply
   assert.equal((await send({ ...mine, name: ' kenny  KNICKERS' })).status, 409);
   assert.equal((await send({ ...mine, id: reply.id }, 'wrong')).status, 422); assert.equal((await send({ ...mine, id: reply.id })).status, 422);

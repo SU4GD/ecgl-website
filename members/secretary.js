@@ -330,7 +330,7 @@
       return '<fieldset class="course" data-guest="' + i + '"><legend>Guest ' + (i + 1) + '</legend><div class="grid name-row"><label>Title<select data-gtitle>' + service.titleOptions(g.title, 'None') + '</select></label><label>Name<input type="text" maxlength="120" data-gname value="' + esc(g.name) + '"></label></div>' + selects('gpick', g.menu) +
         '<label>Dietary needs<input type="text" maxlength="300" data-gdiet value="' + esc(g.dietary) + '"></label><button type="button" class="link danger" data-drop="' + i + '">Remove guest ' + (i + 1) + '</button></fieldset>';
     }).join('');
-    $('addGuest').hidden = guestList.length >= 10;
+    $('addGuest').hidden = guestList.length >= 6;
   }
   function readGuests() {
     guestList = Array.from($('guestList').querySelectorAll('[data-guest]')).map(function (box, i) {

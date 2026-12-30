@@ -23,7 +23,7 @@ window.ECGL_SERVICE = (function () {
   function sameName(a, b) { var tidy = function (s) { return String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }; return tidy(a) === tidy(b); }
 
   // The titles UGLE uses, for the menus on both pages. backend/index.mjs has the same list
-  var TITLES = { Bro: 'Brother', WBro: 'Worshipful Brother', VWBro: 'Very Worshipful Brother', RWBro: 'Right Worshipful Brother', MWBro: 'Most Worshipful Brother' };
+  var TITLES = { Bro: 'Brother', 'W Bro': 'Worshipful Brother', 'VW Bro': 'Very Worshipful Brother', 'RW Bro': 'Right Worshipful Brother', 'MW Bro': 'Most Worshipful Brother' };
   function titleOptions(chosen, blank) {
     return '<option value="">' + blank + '</option>' + Object.keys(TITLES).map(function (t) { return '<option value="' + t + '"' + (t === chosen ? ' selected' : '') + '>' + TITLES[t] + ' (' + t + ')</option>'; }).join('');
   }
@@ -96,7 +96,7 @@ window.ECGL_SERVICE = (function () {
     var preview = window.ecglPreviewMemory = window.ecglPreviewMemory || previewStore();
     preview.plans = preview.plans || {};
     var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
-    list.forEach(function (r) { r.code = r.code || newCode(); r.title = (r.title || '').replace(/WB$/, 'WBro'); }); // replies tried out before titles changed say WB
+    list.forEach(function (r) { r.code = r.code || newCode(); r.title = (r.title || '').replace(/WB(ro)?$/, 'W Bro'); }); // replies tried out before the titles changed say WB or WBro
     var keep = function (reply) { reply.code = (list.find(function (r) { return r.id === reply.id; }) || {}).code || newCode(); preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== reply.id; }).concat(reply); };
     if (action === 'getSite') result = s;
     if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }

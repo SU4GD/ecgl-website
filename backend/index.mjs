@@ -24,8 +24,8 @@ const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const TYPES = ['meeting', 'loi', 'gp', 'golf', 'social', 'other'];
 const COURSES = ['starters', 'secondCourse', 'mains', 'desserts'];
 const CHOICES = { starters: 'starter', secondCourse: 'secondCourse', mains: 'main', desserts: 'dessert' };
-const TITLES = ['Bro', 'WBro', 'VWBro', 'RWBro', 'MWBro']; // the same list is in members/service.js
-const MOST_GUESTS = 10;         // with one reply
+const TITLES = ['Bro', 'W Bro', 'VW Bro', 'RW Bro', 'MW Bro']; // the same list is in members/service.js
+const MOST_GUESTS = 6;         // with one reply
 const MOST_REPLIES = 300;       // for one meeting, as a safety stop
 
 // Kept together so the tests can swap in pretend versions

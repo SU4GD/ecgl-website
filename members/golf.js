@@ -25,7 +25,7 @@
  *    If a small photo crops badly, add e.g. focus: 'center 60%' to choose which part stays in view)
  *   report: [ 'First paragraph of the report.', 'Second paragraph, if there is one.' ],
  *   author: 'Name of whoever wrote the report' },
- * Use plain names (no WBro or Bro): golf events aren't formal Masonic occasions.
+ * Use plain names (no W Bro or Bro): golf events aren't formal Masonic occasions.
  * Reports are shown exactly as submitted. Only correct spelling mistakes; don't reword or shorten.
  * PUBLIC REPORTS: add  public: true,  to a result to show it on the public website too
  *   (the latest two appear on the home page, and all of them on golf-news.html).
