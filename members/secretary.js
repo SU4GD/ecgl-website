@@ -1,0 +1,544 @@
+/*
+ * ECGL SECRETARY'S ADMIN PAGE (used by secretary.html)
+ * Sections: 1 helpers, 2 where things are saved, 3 signing in, 4 meetings,
+ *           5 RSVPs, 6 calendar, 7 documents, 8 start-up.
+ */
+(function () {
+  'use strict';
+
+  /* ===== 1. HELPERS ===== */
+  var TYPES = { meeting: 'Lodge meeting', loi: 'Lodge of Instruction', gp: 'General Purposes', golf: 'Golf', social: 'Social event', other: 'Other event' };
+  var COURSES = [
+    { menu: 'starters', choice: 'starter', label: 'Starters', one: 'Starter' },
+    { menu: 'secondCourse', choice: 'secondCourse', label: 'Second course (optional)', one: 'Second course' },
+    { menu: 'mains', choice: 'main', label: 'Mains', one: 'Main' },
+    { menu: 'desserts', choice: 'dessert', label: 'Desserts', one: 'Dessert' }
+  ];
+  var PAYMENT = { 'bank-transfer': 'Bank transfer', 'pay-on-day': 'Pay on the day' };
+  var MAX_PDF = 25 * 1024 * 1024;
+
+  var site = { version: 0, events: [], documents: [] };
+  var replies = [];
+  var meetingId = '';       // the meeting chosen on the Meetings and RSVPs tabs
+  var menu = null;          // the menu being edited on the Meetings tab
+  var dirty = false;        // unsaved changes on the Meetings tab
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function newId(prefix) {
+    var bytes = crypto.getRandomValues(new Uint8Array(8));
+    return prefix + '_' + Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function longDate(k) { return new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+  function shortDate(k) { return new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+  function byDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
+  // The calendar shows times as "5:00 PM"; the time box on this page needs "17:00"
+  function toBox(t) {
+    var m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t || ''); if (!m) return '';
+    return String(Number(m[1]) % 12 + (/p/i.test(m[3]) ? 12 : 0)).padStart(2, '0') + ':' + m[2];
+  }
+  function fromBox(t) {
+    var m = /^(\d{2}):(\d{2})/.exec(t || ''); if (!m) return '';
+    return (Number(m[1]) % 12 || 12) + ':' + m[2] + (Number(m[1]) < 12 ? ' AM' : ' PM');
+  }
+  function meetings() { return site.events.filter(function (e) { return e.type === 'meeting'; }).sort(byDate); }
+  function current() { return site.events.find(function (e) { return e.id === meetingId; }); }
+  function emptyMenu() { return { starters: [], secondCourse: [], mains: [], desserts: [] }; }
+  function booking(e) { return Object.assign({ open: false, closes: '', cost: 0, menu: emptyMenu() }, (e || {}).booking); }
+
+  var toastTimer;
+  function say(message, bad) {
+    var box = $('toast');
+    box.textContent = message; box.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.className = 'toast'; }, bad ? 12000 : 5000);
+  }
+  function problem(id, message) { var box = $(id); box.textContent = message || ''; box.hidden = !message; if (message) box.scrollIntoView({ block: 'nearest' }); }
+
+  // An "are you sure?" box. Gives back true or false.
+  function ask(title, message, yes) {
+    return new Promise(function (done) {
+      var box = $('askDialog');
+      $('askTitle').textContent = title; $('askText').textContent = message; $('askYes').textContent = yes;
+      box.returnValue = '';
+      box.addEventListener('close', function () { done(box.returnValue === 'yes'); }, { once: true });
+      box.showModal();
+    });
+  }
+  // Stops double clicks while something is being saved
+  async function busy(button, words, work) {
+    var before = button.textContent;
+    button.disabled = true; button.textContent = words;
+    try { return await work(); } finally { button.disabled = false; button.textContent = before; }
+  }
+
+  /* ===== 2. WHERE THINGS ARE SAVED ===== */
+  var LIVE = Boolean(window.ECGL_ADMIN_API);
+
+  // LIVE: ask the admin service on Amazon
+  async function liveCall(action, details) {
+    var res, data;
+    try {
+      res = await fetch(window.ECGL_ADMIN_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessionStorage.getItem('ecglAdminToken') || '') },
+        body: JSON.stringify(Object.assign({ action: action }, details))
+      });
+    } catch (e) { throw new Error('Could not reach the website. Check your internet connection and try again.'); }
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (res.status === 401) { showSignIn('Your session has ended. Sign in again and carry on: nothing you have typed is lost.'); }
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  }
+
+  // PREVIEW: keep everything in this browser only, so the page can be tried safely
+  var PREVIEW_KEY = 'ecglAdminPreview';
+  function sampleReplies(id) {
+    var food = function (s, m, d) { return { starter: s, secondCourse: '', main: m, dessert: d }; };
+    var r = {};
+    r[id] = [
+      { id: 'r_sample1', name: 'Sample Member One', attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food('Leek and potato soup', 'Roast beef', 'Apple crumble'), dietary: '', paymentMethod: 'bank-transfer', guests: [{ name: 'Sample Guest', menu: food('Smoked salmon', 'Mushroom risotto', 'Cheese and biscuits'), dietary: 'Vegetarian main' }] },
+      { id: 'r_sample2', name: 'Sample Member Two', attendance: 'attending', dining: 'dining', apologies: '', memberMenu: food('Smoked salmon', 'Roast beef', 'Cheese and biscuits'), dietary: 'No nuts', paymentMethod: 'pay-on-day', guests: [] },
+      { id: 'r_sample3', name: 'Sample Member Three', attendance: 'attending', dining: 'not-dining', apologies: '', memberMenu: null, dietary: '', paymentMethod: '', guests: [] },
+      { id: 'r_sample4', name: 'Sample Member Four', attendance: 'not-attending', dining: 'not-dining', apologies: 'Away with work', memberMenu: null, dietary: '', paymentMethod: '', guests: [] }
+    ];
+    return r;
+  }
+  function startingEvents() {
+    return (window.ECGL_EVENTS || []).filter(function (e) { return e && e.date; }).map(function (e) {
+      return Object.assign({}, e, { id: e.id || newId('ev') });
+    });
+  }
+  function previewStore() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(PREVIEW_KEY)); } catch (e) { /* start afresh */ }
+    if (saved && saved.site) return saved;
+    var events = startingEvents(), next = events.filter(function (e) { return e.type === 'meeting' && e.date >= todayKey(); }).sort(byDate)[0];
+    if (next) {
+      next.booking = { open: true, closes: '', cost: 35, menu: {
+        starters: [{ name: 'Leek and potato soup', description: 'SAMPLE' }, { name: 'Smoked salmon', description: 'SAMPLE' }], secondCourse: [],
+        mains: [{ name: 'Roast beef', description: 'SAMPLE' }, { name: 'Mushroom risotto', description: 'SAMPLE' }],
+        desserts: [{ name: 'Apple crumble', description: 'SAMPLE' }, { name: 'Cheese and biscuits', description: 'SAMPLE' }] } };
+    }
+    return {
+      site: { version: 1, events: events, documents: (window.ECGL_DOCUMENTS || []).map(function (d) { return Object.assign({ id: newId('doc') }, d); }) },
+      replies: next ? sampleReplies(next.id) : {}
+    };
+  }
+  var preview = null;
+  async function previewCall(action, d) {
+    preview = preview || previewStore();
+    var s = preview.site, result = {}, list = d && d.meetingId ? (preview.replies[d.meetingId] = preview.replies[d.meetingId] || []) : [];
+    if (action === 'getSite') result = s;
+    if (action === 'saveEvents') { s.events = d.events; s.version++; result = s; }
+    if (action === 'finishUpload') {
+      s.documents.push(Object.assign({}, d.document, { file: 'documents/SAMPLE-delete-before-publication.pdf' })); s.version++; result = s;
+    }
+    if (action === 'deleteDocument') { s.documents = s.documents.filter(function (x) { return x.id !== d.id; }); s.version++; result = s; }
+    if (action === 'getReplies') result = { replies: list };
+    if (action === 'saveReply') {
+      preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.reply.id; }).concat(d.reply); result = { reply: d.reply };
+    }
+    if (action === 'deleteReply') preview.replies[d.meetingId] = list.filter(function (r) { return r.id !== d.id; });
+    if (action === 'clearReplies') preview.replies[d.meetingId] = [];
+    Object.keys(preview.replies).forEach(function (id) { if (!s.events.some(function (e) { return e.id === id; })) delete preview.replies[id]; });
+    try { localStorage.setItem(PREVIEW_KEY, JSON.stringify(preview)); } catch (e) { /* storage blocked: the preview still works until the page is closed */ }
+    return JSON.parse(JSON.stringify(result));
+  }
+  var call = LIVE ? liveCall : previewCall;
+
+  async function saveEvents(events) {
+    site = await call('saveEvents', { version: site.version, events: events });
+    drawAll();
+  }
+
+  /* ===== 3. SIGNING IN ===== */
+  var started = false;
+  function showSignIn(message) {
+    sessionStorage.removeItem('ecglAdminToken');
+    problem('signInProblem', message);
+    if (!$('signInDialog').open) $('signInDialog').showModal();
+    $('password').value = ''; $('password').focus();
+  }
+  $('signInForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    busy($('signInButton'), 'Signing in…', async function () {
+      try {
+        var res = await fetch(window.ECGL_ADMIN_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signIn', password: $('password').value }) });
+        var data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        sessionStorage.setItem('ecglAdminToken', data.token);
+        problem('signInProblem', '');
+        $('signInDialog').close();
+        if (!started) await start();
+      } catch (err) { problem('signInProblem', err.message || 'Could not sign in. Please try again.'); }
+    });
+  });
+  // Pressing Escape can close the box without signing in: if so, open it again
+  $('signInDialog').addEventListener('close', function () { if (!sessionStorage.getItem('ecglAdminToken')) this.showModal(); });
+  $('signOut').addEventListener('click', async function () {
+    if (!(await okToLeave())) return;
+    sessionStorage.removeItem('ecglAdminToken');
+    location.href = 'index.html';
+  });
+  $('resetPreview').addEventListener('click', async function () {
+    if (!(await ask('Reset the preview?', 'This puts the preview back to how it started. Nothing on the real site is affected.', 'Reset'))) return;
+    localStorage.removeItem(PREVIEW_KEY); dirty = false; location.reload();
+  });
+
+  /* ===== TABS ===== */
+  var tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+      $('panel-' + t.dataset.tab).hidden = !on;
+    });
+    if (name === 'rsvps') loadReplies();
+  }
+  async function okToLeave() {
+    if (!dirty) return true;
+    var leave = await ask('Leave without saving?', 'You have changed this meeting but not saved it.', 'Leave without saving');
+    if (leave) { dirty = false; drawMeeting(); }
+    return leave;
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', async function () { if (t.getAttribute('aria-selected') !== 'true' && await okToLeave()) showTab(t.dataset.tab); });
+    t.addEventListener('keydown', function (e) {
+      var step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
+      var next = tabs[(i + step + tabs.length) % tabs.length]; next.focus(); next.click();
+    });
+  });
+  window.addEventListener('beforeunload', function (e) { if (dirty) e.preventDefault(); });
+
+  // Shows the day of the week beside a date, to catch slips such as "Wed 15 Nov" when the 15th is a Monday
+  function weekday(input, output) {
+    function update() { $(output).textContent = input.value ? longDate(input.value).split(/[ ,]/)[0] : ''; }
+    input.addEventListener('input', update); return update;
+  }
+  var meetingDay = weekday($('mDate'), 'mDay'), closesDay = weekday($('mCloses'), 'mClosesDay'), eventDay = weekday($('eDate'), 'eDay'), docDay = weekday($('dDate'), 'dDay');
+
+  /* ===== 4. MEETINGS ===== */
+  function fillPicker(select) {
+    var list = meetings(), today = todayKey();
+    var option = function (e) { return '<option value="' + esc(e.id) + '">' + esc(shortDate(e.date) + ' · ' + e.title) + '</option>'; };
+    var next = list.filter(function (e) { return e.date >= today; }), past = list.filter(function (e) { return e.date < today; }).reverse();
+    select.innerHTML = (next.length ? '<optgroup label="Coming up">' + next.map(option).join('') + '</optgroup>' : '') + (past.length ? '<optgroup label="Past">' + past.map(option).join('') + '</optgroup>' : '');
+    if (!list.some(function (e) { return e.id === meetingId; })) meetingId = (next[0] || past[0] || {}).id || '';
+    select.value = meetingId;
+  }
+  function drawMeeting() {
+    var e = current();
+    $('meetingForm').hidden = !e; $('noMeetings').hidden = Boolean(e);
+    dirty = false; $('unsaved').hidden = true; problem('meetingProblem', '');
+    if (!e) return;
+    var b = booking(e);
+    $('mTitle').value = e.title; $('mDate').value = e.date; $('mTime').value = toBox(e.time);
+    $('mPlace').value = e.location || ''; $('mNotes').value = e.description || '';
+    $('mOpen').checked = b.open; $('mCloses').value = b.closes; $('mCost').value = b.cost ? b.cost.toFixed(2) : '';
+    menu = JSON.parse(JSON.stringify(Object.assign(emptyMenu(), b.menu)));
+    drawMenu(); meetingDay(); closesDay();
+  }
+  function drawMenu() {
+    $('menuCourses').innerHTML = COURSES.map(function (c) {
+      return '<fieldset class="course"><legend>' + c.label + '</legend>' +
+        (menu[c.menu].length ? menu[c.menu].map(function (dish, i) {
+          var where = ' data-course="' + c.menu + '" data-index="' + i + '"';
+          return '<div class="dish"><input type="text" maxlength="120" data-field="name"' + where + ' value="' + esc(dish.name) + '" placeholder="Dish" aria-label="' + esc(c.one + ' ' + (i + 1)) + '">' +
+            '<input type="text" maxlength="300" data-field="description"' + where + ' value="' + esc(dish.description) + '" placeholder="Description (optional)" aria-label="' + esc(c.one + ' ' + (i + 1) + ' description') + '">' +
+            '<button type="button" class="link danger" data-remove' + where + ' aria-label="Remove ' + esc(dish.name || c.one) + '">Remove</button></div>';
+        }).join('') : '<p class="hint">Nothing added.</p>') +
+        '<button type="button" class="link" data-add="' + c.menu + '">+ Add ' + (c.menu === 'secondCourse' ? 'a second course' : 'a ' + c.one.toLowerCase()) + '</button></fieldset>';
+    }).join('');
+  }
+  function touched() { dirty = true; $('unsaved').hidden = false; }
+  $('meetingForm').addEventListener('input', function (e) {
+    var d = e.target.dataset;
+    if (d.field) menu[d.course][Number(d.index)][d.field] = e.target.value;
+    touched();
+  });
+  $('menuCourses').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add) {
+      menu[b.dataset.add].push({ name: '', description: '' }); touched(); drawMenu();
+      var boxes = $('menuCourses').querySelectorAll('[data-field="name"][data-course="' + b.dataset.add + '"]'); boxes[boxes.length - 1].focus();
+    } else if ('remove' in b.dataset) { menu[b.dataset.course].splice(Number(b.dataset.index), 1); touched(); drawMenu(); }
+  });
+  $('meetingForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var open = $('mOpen').checked, tidy = {}, repeated = '';
+    COURSES.forEach(function (c) {
+      tidy[c.menu] = menu[c.menu].map(function (d) { return { name: d.name.trim(), description: (d.description || '').trim() }; }).filter(function (d) { return d.name; });
+      var names = tidy[c.menu].map(function (d) { return d.name.toLowerCase(); });
+      if (new Set(names).size !== names.length) repeated = c.one.toLowerCase();
+    });
+    if (repeated) return problem('meetingProblem', 'The same ' + repeated + ' is listed twice.');
+    if ($('mCloses').value && $('mCloses').value > $('mDate').value) return problem('meetingProblem', 'The reply-by date is after the meeting itself.');
+    if (open && (!$('mTime').value || !tidy.mains.length)) return problem('meetingProblem', 'Before opening RSVPs, add a start time and at least one main course.');
+    busy($('saveMeeting'), 'Saving…', async function () {
+      try {
+        var id = meetingId;
+        await saveEvents(site.events.map(function (ev) {
+          return ev.id !== id ? ev : Object.assign({}, ev, {
+            title: $('mTitle').value.trim(), date: $('mDate').value, time: fromBox($('mTime').value), location: $('mPlace').value.trim(), description: $('mNotes').value.trim(),
+            booking: { open: open, closes: $('mCloses').value, cost: Number($('mCost').value) || 0, menu: tidy }
+          });
+        }));
+        drawMeeting(); say('Meeting saved.');
+      } catch (err) { problem('meetingProblem', err.message); }
+    });
+  });
+  $('meetingPicker').addEventListener('change', async function () {
+    var wanted = this.value;
+    if (await okToLeave()) { meetingId = wanted; drawMeeting(); $('rsvpPicker').value = wanted; } else this.value = meetingId;
+  });
+  $('addMeeting').addEventListener('click', async function () { if (await okToLeave()) openEvent(null, 'meeting'); });
+
+  /* ===== 5. RSVPs ===== */
+  async function loadReplies() {
+    var id = meetingId;
+    replies = []; $('rsvpBody').hidden = true;
+    if (!id) { $('rsvpStatus').textContent = 'Add a Lodge meeting to the calendar first.'; return; }
+    $('rsvpStatus').textContent = 'Loading replies…';
+    try {
+      var data = await call('getReplies', { meetingId: id });
+      if (id !== meetingId) return; // another meeting was chosen while this one was loading
+      replies = data.replies; $('rsvpStatus').textContent = ''; $('rsvpBody').hidden = false; drawReplies();
+    } catch (err) { $('rsvpStatus').textContent = err.message; }
+  }
+  // One entry for everybody eating, guests included
+  function diners() {
+    var out = [];
+    replies.forEach(function (r) {
+      if (r.dining !== 'dining') return;
+      out.push({ name: r.name, menu: r.memberMenu || {}, dietary: r.dietary });
+      (r.guests || []).forEach(function (g) { out.push({ name: g.name + ' (guest of ' + r.name + ')', menu: g.menu || {}, dietary: g.dietary }); });
+    });
+    return out;
+  }
+  function onMenu(course, name) { return booking(current()).menu[course.menu].some(function (d) { return d.name === name; }); }
+  function menuWords(m) { return COURSES.map(function (c) { return m && m[c.choice]; }).filter(Boolean).join(' · ') || 'No choices yet'; }
+
+  function drawReplies() {
+    replies.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var here = replies.filter(function (r) { return r.attendance === 'attending'; }), eating = diners(), e = current(), b = booking(e);
+    var guests = here.reduce(function (n, r) { return n + (r.guests || []).length; }, 0);
+    $('rsvpState').textContent = longDate(e.date) + '. ' + (b.open ? 'RSVPs are open' + (b.closes ? ', reply by ' + shortDate(b.closes) : '') + '.' : 'RSVPs are closed.');
+    $('counts').innerHTML = [['Attending', here.length + guests], ['Members', here.length], ['Guests', guests], ['Dining', eating.length], ['Apologies', replies.length - here.length]]
+      .map(function (x) { return '<div class="count"><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('');
+
+    $('kitchen').innerHTML = eating.length ? COURSES.map(function (c) {
+      var tally = {}, missing = 0;
+      booking(e).menu[c.menu].forEach(function (d) { tally[d.name] = 0; });
+      eating.forEach(function (d) { var pick = d.menu[c.choice]; if (pick) tally[pick] = (tally[pick] || 0) + 1; else missing++; });
+      var names = Object.keys(tally); if (!names.length) return '';
+      return '<div><h4>' + c.one + '</h4><ul>' + names.map(function (n) {
+        return '<li><span>' + esc(n) + (onMenu(c, n) ? '' : ' <em>(no longer on the menu)</em>') + '</span><b>' + tally[n] + '</b></li>';
+      }).join('') + (missing && c.menu !== 'secondCourse' ? '<li class="warn"><span>Not chosen yet</span><b>' + missing + '</b></li>' : '') + '</ul></div>';
+    }).join('') : '<p class="hint">Nobody is down to dine yet.</p>';
+    var needs = eating.filter(function (d) { return d.dietary; });
+    $('dietary').innerHTML = needs.length ? '<ul>' + needs.map(function (d) { return '<li><b>' + esc(d.name) + ':</b> ' + esc(d.dietary) + '</li>'; }).join('') + '</ul>' : '<p class="hint">None given.</p>';
+
+    $('replyRows').innerHTML = replies.length ? replies.map(function (r) {
+      var coming = r.attendance === 'attending', eat = r.dining === 'dining';
+      var detail = !coming ? (r.apologies ? '“' + esc(r.apologies) + '”' : 'No message') : !eat ? 'Meeting only' :
+        esc(menuWords(r.memberMenu)) + (r.guests || []).map(function (g) { return '<br><b>Guest: ' + esc(g.name) + '</b> ' + esc(menuWords(g.menu)); }).join('');
+      return '<tr><th scope="row">' + esc(r.name) + '</th><td><span class="tag ' + (coming ? 'yes' : 'no') + '">' + (!coming ? 'Apologies' : eat ? 'Dining' : 'Attending') + '</span></td><td>' + detail + '</td><td>' + esc(PAYMENT[r.paymentMethod] || '') +
+        '</td><td class="act"><button type="button" class="link" data-edit="' + esc(r.id) + '" aria-label="Edit ' + esc(r.name) + '">Edit</button> <button type="button" class="link danger" data-delete="' + esc(r.id) + '" aria-label="Delete ' + esc(r.name) + '">Delete</button></td></tr>';
+    }).join('') : '<tr><td colspan="5" class="hint">No replies yet. Use “Add a reply” for anyone who tells you by phone or email.</td></tr>';
+    $('clearReplies').hidden = !(replies.length && e.date < todayKey());
+  }
+  $('rsvpPicker').addEventListener('change', function () { meetingId = this.value; $('meetingPicker').value = meetingId; drawMeeting(); loadReplies(); });
+  $('refreshReplies').addEventListener('click', loadReplies);
+  $('printReplies').addEventListener('click', function () { window.print(); });
+  $('clearReplies').addEventListener('click', async function () {
+    if (!(await ask('Delete all replies for this meeting?', 'This permanently deletes ' + replies.length + ' replies, including dietary details. Download the list first if you need a record.', 'Delete all replies'))) return;
+    try { await call('clearReplies', { meetingId: meetingId }); say('All replies for this meeting have been deleted.'); loadReplies(); } catch (err) { say(err.message, true); }
+  });
+  $('downloadReplies').addEventListener('click', function () {
+    // A leading = + - or @ could run as a formula in Excel, so it is made plain text
+    var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var rows = [['Name', 'Guest of', 'Attending', 'Dining'].concat(COURSES.map(function (c) { return c.one; }), ['Dietary', 'Payment', 'Apologies'])];
+    replies.forEach(function (r) {
+      var pick = function (m) { return COURSES.map(function (c) { return (m || {})[c.choice] || ''; }); };
+      rows.push([r.name, '', r.attendance === 'attending' ? 'Yes' : 'No', r.dining === 'dining' ? 'Yes' : 'No'].concat(pick(r.memberMenu), [r.dietary, PAYMENT[r.paymentMethod] || '', r.apologies]));
+      (r.guests || []).forEach(function (g) { rows.push([g.name, r.name, 'Yes', 'Yes'].concat(pick(g.menu), [g.dietary, '', ''])); });
+    });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
+    a.download = 'ecgl-rsvps-' + current().date + '.csv'; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // Adding and editing one reply
+  var editing = null, guestList = [];
+  function selects(prefix, chosen) {
+    var m = booking(current()).menu;
+    return '<div class="grid two">' + COURSES.map(function (c) {
+      var names = m[c.menu].map(function (d) { return d.name; }), pick = (chosen || {})[c.choice] || '';
+      if (pick && names.indexOf(pick) < 0) names.push(pick);
+      if (!names.length) return '';
+      return '<label>' + c.one + '<select data-' + prefix + '="' + c.choice + '"><option value="">Not chosen</option>' + names.map(function (n) {
+        return '<option value="' + esc(n) + '"' + (n === pick ? ' selected' : '') + '>' + esc(n) + '</option>';
+      }).join('') + '</select></label>';
+    }).join('') + '</div>';
+  }
+  function readSelects(root, prefix) {
+    var out = { starter: '', secondCourse: '', main: '', dessert: '' };
+    root.querySelectorAll('[data-' + prefix + ']').forEach(function (s) { out[s.getAttribute('data-' + prefix)] = s.value; });
+    return out;
+  }
+  function drawGuests() {
+    $('guestList').innerHTML = guestList.map(function (g, i) {
+      return '<fieldset class="course" data-guest="' + i + '"><legend>Guest ' + (i + 1) + '</legend><label>Name<input type="text" maxlength="120" data-gname value="' + esc(g.name) + '"></label>' + selects('gpick', g.menu) +
+        '<label>Dietary needs<input type="text" maxlength="300" data-gdiet value="' + esc(g.dietary) + '"></label><button type="button" class="link danger" data-drop="' + i + '">Remove guest ' + (i + 1) + '</button></fieldset>';
+    }).join('');
+    $('addGuest').hidden = guestList.length >= 10;
+  }
+  function readGuests() {
+    guestList = Array.from($('guestList').querySelectorAll('[data-guest]')).map(function (box) {
+      return { name: box.querySelector('[data-gname]').value.trim(), menu: readSelects(box, 'gpick'), dietary: box.querySelector('[data-gdiet]').value.trim() };
+    });
+  }
+  function replySections() {
+    var kind = $('replyForm').elements.kind.value;
+    $('apologyPart').hidden = kind !== 'apologies'; $('diningPart').hidden = kind !== 'dining';
+  }
+  function openReply(r) {
+    editing = r; guestList = r ? JSON.parse(JSON.stringify(r.guests || [])) : [];
+    $('replyTitle').textContent = r ? 'Edit reply' : 'Add a reply';
+    $('rName').value = r ? r.name : ''; $('rApology').value = r ? r.apologies || '' : ''; $('rDiet').value = r ? r.dietary || '' : ''; $('rPay').value = r ? r.paymentMethod || '' : '';
+    $('replyForm').elements.kind.value = !r ? 'dining' : r.attendance !== 'attending' ? 'apologies' : r.dining === 'dining' ? 'dining' : 'attending';
+    $('replyMenu').innerHTML = selects('pick', r && r.memberMenu); drawGuests(); replySections(); problem('replyProblem', '');
+    $('replyDialog').showModal();
+  }
+  $('addReply').addEventListener('click', function () { openReply(null); });
+  document.querySelectorAll('input[name="kind"]').forEach(function (x) { x.addEventListener('change', replySections); });
+  $('addGuest').addEventListener('click', function () { readGuests(); guestList.push({ name: '', menu: {}, dietary: '' }); drawGuests(); var n = $('guestList').querySelectorAll('[data-gname]'); n[n.length - 1].focus(); });
+  $('guestList').addEventListener('click', function (e) { if (!e.target.dataset.drop) return; readGuests(); guestList.splice(Number(e.target.dataset.drop), 1); drawGuests(); });
+  $('replyRows').addEventListener('click', async function (e) {
+    var id = e.target.dataset.edit || e.target.dataset.delete, r = replies.find(function (x) { return x.id === id; }); if (!r) return;
+    if (e.target.dataset.edit) return openReply(r);
+    var extra = (r.guests || []).length ? ' Their guests are deleted too.' : '';
+    if (!(await ask('Delete this reply?', 'This deletes the reply from ' + r.name + '.' + extra, 'Delete reply'))) return;
+    try { await call('deleteReply', { meetingId: meetingId, id: id }); say('Reply deleted.'); loadReplies(); } catch (err) { say(err.message, true); }
+  });
+  $('replyForm').addEventListener('submit', function (e) {
+    e.preventDefault(); readGuests();
+    var kind = this.elements.kind.value, name = $('rName').value.trim(), eat = kind === 'dining';
+    if (!name) return problem('replyProblem', 'Please enter a name.');
+    if (eat && guestList.some(function (g) { return !g.name; })) return problem('replyProblem', 'Every guest needs a name.');
+    if (replies.some(function (r) { return r !== editing && r.name.toLowerCase() === name.toLowerCase(); })) return problem('replyProblem', 'There is already a reply from ' + name + '. Edit that one instead.');
+    var reply = {
+      id: editing ? editing.id : newId('r'), name: name, attendance: kind === 'apologies' ? 'not-attending' : 'attending', dining: eat ? 'dining' : 'not-dining',
+      apologies: kind === 'apologies' ? $('rApology').value.trim() : '', memberMenu: eat ? readSelects($('replyMenu'), 'pick') : null,
+      dietary: eat ? $('rDiet').value.trim() : '', paymentMethod: eat ? $('rPay').value : '', guests: eat ? guestList : []
+    };
+    busy($('saveReply'), 'Saving…', async function () {
+      try { await call('saveReply', { meetingId: meetingId, reply: reply }); $('replyDialog').close(); say('Reply saved.'); loadReplies(); } catch (err) { problem('replyProblem', err.message); }
+    });
+  });
+
+  /* ===== 6. CALENDAR ===== */
+  function drawCalendar() {
+    var past = $('showPast').checked, today = todayKey();
+    var list = site.events.filter(function (e) { return past || e.date >= today; }).sort(byDate);
+    $('eventRows').innerHTML = list.length ? list.map(function (e) {
+      return '<tr><th scope="row">' + esc(shortDate(e.date)) + '</th><td><span class="dot ' + esc(TYPES[e.type] ? e.type : 'other') + '" aria-hidden="true"></span> ' + esc(e.title) + '<small>' + esc(TYPES[e.type] || TYPES.other) + '</small></td><td>' + esc(e.time || 'No time yet') + '<small>' + esc(e.location || '') + '</small></td><td class="act"><button type="button" class="link" data-edit="' + esc(e.id) + '" aria-label="Edit ' + esc(e.title + ', ' + shortDate(e.date)) + '">Edit</button> <button type="button" class="link danger" data-delete="' + esc(e.id) + '" aria-label="Delete ' + esc(e.title + ', ' + shortDate(e.date)) + '">Delete</button></td></tr>';
+    }).join('') : '<tr><td colspan="4" class="hint">Nothing coming up.</td></tr>';
+  }
+  $('showPast').addEventListener('change', drawCalendar);
+  var editingEvent = null;
+  function openEvent(e, type) {
+    editingEvent = e;
+    $('eventTitle').textContent = e ? 'Edit event' : 'Add to the calendar';
+    $('eTitle').value = e ? e.title : type === 'meeting' ? 'Lodge Meeting' : ''; $('eType').value = e ? e.type : type; $('eDate').value = e ? e.date : ''; $('eTime').value = e ? toBox(e.time) : '';
+    $('ePlace').value = e ? e.location || '' : ''; $('eNotes').value = e ? e.description || '' : '';
+    // A meeting can have replies attached, so it stays a meeting
+    $('eType').disabled = Boolean(e && e.type === 'meeting'); $('eMeetingHint').hidden = $('eType').value !== 'meeting';
+    eventDay(); problem('eventProblem', ''); $('eventDialog').showModal();
+  }
+  $('eType').addEventListener('change', function () { $('eMeetingHint').hidden = this.value !== 'meeting'; });
+  $('addEvent').addEventListener('click', function () { openEvent(null, 'other'); });
+  $('eventForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var next = Object.assign({}, editingEvent, { id: editingEvent ? editingEvent.id : newId('ev'), title: $('eTitle').value.trim(), type: $('eType').value, date: $('eDate').value, time: fromBox($('eTime').value), location: $('ePlace').value.trim(), description: $('eNotes').value.trim() });
+    if (!next.title) return problem('eventProblem', 'Please give the event a title.');
+    busy($('saveEvent'), 'Saving…', async function () {
+      try {
+        var list = editingEvent ? site.events.map(function (e) { return e.id === next.id ? next : e; }) : site.events.concat(next);
+        if (next.type === 'meeting' && !editingEvent) meetingId = next.id;
+        await saveEvents(list); $('eventDialog').close(); say(editingEvent ? 'Event saved.' : 'Added to the calendar.');
+      } catch (err) { problem('eventProblem', err.message); }
+    });
+  });
+  $('eventRows').addEventListener('click', async function (e) {
+    var id = e.target.dataset.edit || e.target.dataset.delete, item = site.events.find(function (x) { return x.id === id; }); if (!item) return;
+    if (e.target.dataset.edit) return openEvent(item);
+    var warn = item.type === 'meeting' ? ' Its menu and every RSVP for it are deleted too, for good.' : '';
+    if (!(await ask('Delete this event?', item.title + ', ' + longDate(item.date) + '.' + warn, 'Delete event'))) return;
+    try { await saveEvents(site.events.filter(function (x) { return x.id !== id; })); say('Event deleted.'); } catch (err) { say(err.message, true); }
+  });
+
+  /* ===== 7. DOCUMENTS ===== */
+  function drawDocuments() {
+    var list = site.documents.slice().sort(function (a, b) { return -byDate(a, b); });
+    $('documentRows').innerHTML = list.length ? list.map(function (d) {
+      return '<tr><th scope="row">' + esc(d.title) + (d.description ? '<small>' + esc(d.description) + '</small>' : '') + '</th><td>' + esc(d.kind || '') + '</td><td>' + esc(d.date ? shortDate(d.date) : '') + '</td><td class="act"><a class="link" href="' + esc(d.file) + '" target="_blank" rel="noopener">Open</a> <button type="button" class="link danger" data-delete="' + esc(d.id) + '" aria-label="Delete ' + esc(d.title) + '">Delete</button></td></tr>';
+    }).join('') : '<tr><td colspan="4" class="hint">No documents yet.</td></tr>';
+  }
+  var suggested = '';
+  function suggestTitle() {
+    // Offers "Summons, April 2027" until the Secretary types a title of their own
+    var kind = $('dKind').value, m = current();
+    var words = kind === 'Other' || !m ? '' : kind + ', ' + new Date(m.date + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    if (!$('dTitle').value || $('dTitle').value === suggested) $('dTitle').value = words;
+    suggested = words;
+  }
+  $('dKind').addEventListener('change', suggestTitle);
+  $('documentForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var form = this, file = $('dFile').files[0];
+    if (!file) return problem('documentProblem', 'Please choose a file.');
+    if (!$('dTitle').value.trim()) return problem('documentProblem', 'Please give the document a title.');
+    if (file.size > MAX_PDF) return problem('documentProblem', 'That file is larger than 25 MB. Scan it at a lower quality and try again.');
+    problem('documentProblem', '');
+    busy($('uploadDocument'), 'Uploading…', async function () {
+      try {
+        if (await file.slice(0, 5).text() !== '%PDF-') throw new Error('That is not a PDF. In Word, use File, then Save As, and choose PDF.');
+        var up = { id: newId('doc') };
+        if (LIVE) {
+          up = await call('startUpload', {});
+          var sent = await fetch(up.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file }).catch(function () { return { ok: false }; });
+          if (!sent.ok) throw new Error('The upload did not finish. Check your internet connection and try again.');
+        }
+        site = await call('finishUpload', { version: site.version, document: { id: up.id, title: $('dTitle').value.trim(), kind: $('dKind').value, date: $('dDate').value, description: $('dNotes').value.trim() } });
+        form.reset(); $('dDate').value = todayKey(); docDay(); suggested = ''; suggestTitle(); drawDocuments();
+        say(LIVE ? 'Uploaded. Members can open it from the Lodge calendar page now.' : 'Added to the preview list. The file itself was not sent anywhere.');
+      } catch (err) { problem('documentProblem', err.message); }
+    });
+  });
+  $('documentRows').addEventListener('click', async function (e) {
+    var id = e.target.dataset.delete, d = site.documents.find(function (x) { return x.id === id; }); if (!d) return;
+    if (!(await ask('Delete this document?', d.title + ' will be removed from the site for good. Keep your own copy if you need one.', 'Delete document'))) return;
+    try { site = await call('deleteDocument', { version: site.version, id: id }); drawDocuments(); say('Document deleted.'); } catch (err) { say(err.message, true); }
+  });
+
+  /* ===== 8. START-UP ===== */
+  document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
+  function drawAll() { fillPicker($('meetingPicker')); fillPicker($('rsvpPicker')); drawMeeting(); drawCalendar(); drawDocuments(); }
+  async function start() {
+    try {
+      site = await call('getSite', {});
+      if (LIVE && site.version === 0) {
+        // First ever visit: carry over the calendar already in events.js
+        site = await call('saveEvents', { version: 0, events: startingEvents() });
+      }
+      started = true; $('loading').hidden = true; $('admin').hidden = false;
+      $('dDate').value = todayKey(); docDay(); drawAll(); suggestTitle(); showTab('meetings');
+    } catch (err) { $('loading').textContent = err.message; }
+  }
+  $('previewNote').hidden = LIVE; $('signOut').hidden = !LIVE;
+  if (LIVE && !sessionStorage.getItem('ecglAdminToken')) showSignIn(''); else start();
+})();
