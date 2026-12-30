@@ -175,14 +175,14 @@
       r.guests.forEach(function (g) { rows.push(['Guest', service.named(g) + '\n' + menuWords(g.menu) + (g.dietary ? '\nDietary needs: ' + g.dietary : '')]); });
       if (b.cost) rows.push(['To pay', pounds(b.cost * n) + ' for ' + n + (n === 1 ? ' person' : ' people') + (r.paymentMethod === 'pay-on-day' ? ', on the day' : r.paymentMethod ? ', by bank transfer' : '')]);
     }
-    return '<div class="box sent"><h2>' + (coming ? 'You’re on the list' : 'Your apologies have been sent') + '</h2><dl class="facts">' + facts(rows) + '</dl>' + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') +
+    return '<div class="box sent"><h2>' + (coming ? 'Your booking is confirmed' : 'Your apologies have been sent') + '</h2>' +
+      (open ? '<p class="hint note">Please make a note of your booking code, as you won’t be sent an email. With it you can change your reply on any device' + (b.closes ? ' until ' + longDate(b.closes) : '') + '.</p>' : '') + '<dl class="facts">' + facts(rows) + '</dl>' + (r.code ? '<p class="code">Your booking code: <b>' + esc(r.code) + '</b></p>' : '') +
       (eat && b.cost && r.paymentMethod === 'bank-transfer' ? '<div class="bank"><h3>Bank transfer</h3><p>' + (b.payment ? esc(b.payment) + '\nReference: ' + esc(reference(r)) : 'The Secretary will send you the bank details.') + '</p></div>' : '') +
       (open ? '<div class="row" style="margin-top:1.2rem"><button type="button" class="action plain" data-change="' + i + '">Change this reply</button></div>' : '') + '</div>';
   }
   function showSent() {
     var open = service.takingReplies(meeting);
-    $('done').innerHTML = sent.map(sentHtml).join('') + (open ? '<p class="hint" style="margin-top:1.2rem">Please make a note of your booking code, as you won’t be sent an email. With it you can change your reply on any device' + (meeting.booking.closes ? ' until ' + longDate(meeting.booking.closes) : '') + '.</p>' +
-      '<button type="button" class="link" id="another">Reply for another member</button>' : '');
+    $('done').innerHTML = sent.map(sentHtml).join('') + (open ? '<button type="button" class="link" id="another" style="margin-top:1.2rem">Reply for another member</button>' : '');
     $('form').hidden = true; $('find').hidden = true; $('done').hidden = false;
   }
   $('done').addEventListener('click', function (e) {
