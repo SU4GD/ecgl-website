@@ -267,6 +267,9 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 .login-error{margin-top:1rem;font-size:.9rem;color:#9B2C2C}
 .login-note{margin-top:1.2rem;font-size:.85rem;line-height:1.6;color:var(--muted)}
 .login-back{text-align:center;margin-top:1.6rem}
+.login-admin{text-align:center;margin-top:1.4rem;font-size:.85rem}
+.login-admin a{display:inline-block;padding:.6rem;color:var(--muted)}
+.login-admin a:hover,.login-admin a:focus-visible{color:var(--fairway);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -294,7 +297,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
 <section class="page-hero plain members-hero">
   <div class="hero-inner">
     <p class="eyebrow">Members' area</p>
-    <h1 class="page-title">Member sign in</h1>
+    <h1 class="page-title" id="loginTitle">Member sign in</h1>
     <p class="page-sub">Preview version for the committee</p>
   </div>
 </section>
@@ -311,6 +314,7 @@ a:focus-visible,.btn:focus-visible,.btn-gold:focus-visible{outline:2px solid var
       <p class="login-note">This is a temporary sign-in for reviewing the new website. If you need the details, please ask the Lodge Secretary.</p>
     </form>
     <p class="login-back"><a href="../index.html" class="textlink">Back to the home page</a></p>
+    <p class="login-admin"><a href="login.html?next=secretary.html" id="loginSwitch">Admin sign in</a></p>
   </div>
 </section>
 
@@ -376,17 +380,24 @@ document.getElementById('year').textContent=new Date().getFullYear();
 <script>
 /* TEMPORARY PREVIEW LOGIN - not real security. Delete before launch (see gate.js). */
 (function(){
-  var USER='ECGL', PASS='1212';
+  // The admin sign-in stands in for the Secretary's own password, which the real admin page asks for
+  var MEMBER=['ECGL','1212'], ADMIN=['SECRETARY','10045'];
+  var next=new URLSearchParams(location.search).get('next')||'index.html';
+  if(!/^[a-z_]+\.html$/.test(next)) next='index.html';
+  if(next==='secretary.html'){
+    document.getElementById('loginTitle').textContent='Admin sign in';
+    document.title=document.title.replace(/^[^|]*/,'Admin sign in ');
+    var other=document.getElementById('loginSwitch'); other.textContent='Member sign in'; other.href='login.html';
+  }
   var form=document.getElementById('loginForm'), err=document.getElementById('loginError');
   form.addEventListener('submit',function(e){
     e.preventDefault();
     var u=document.getElementById('username').value.trim().toUpperCase();
     var p=document.getElementById('password').value;
-    if(u===USER && p===PASS){
-      try{ sessionStorage.setItem('ecglPreview','yes'); }catch(x){}
-      var next=new URLSearchParams(location.search).get('next')||'index.html';
-      if(!/^[a-z_]+\.html$/.test(next)) next='index.html';
-      location.replace(next);
+    var admin=u===ADMIN[0] && p===ADMIN[1], member=u===MEMBER[0] && p===MEMBER[1];
+    if(admin || (member && next!=='secretary.html')){
+      try{ sessionStorage.setItem('ecglPreview','yes'); if(admin) sessionStorage.setItem('ecglPreviewAdmin','yes'); }catch(x){}
+      location.replace(admin?'secretary.html':next);
     } else {
       err.hidden=false; document.getElementById('password').value=''; document.getElementById('password').focus();
     }

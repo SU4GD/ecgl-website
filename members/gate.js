@@ -6,9 +6,11 @@
  * launch. The live site will use the cPanel password instead.
  */
 (function () {
-  try {
-    if (sessionStorage.getItem('ecglPreview') === 'yes') return;
-  } catch (e) { /* storage blocked: fall through to login */ }
   var here = location.pathname.split('/').pop() || 'index.html';
+  // The admin page has its own sign-in, as it will on the live site
+  var needed = here === 'secretary.html' ? 'ecglPreviewAdmin' : 'ecglPreview';
+  try {
+    if (sessionStorage.getItem(needed) === 'yes') return;
+  } catch (e) { /* storage blocked: fall through to login */ }
   location.replace('login.html?next=' + encodeURIComponent(here));
 })();
